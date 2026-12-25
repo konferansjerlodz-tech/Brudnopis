@@ -145,8 +145,8 @@ fun HomeScreen(vm: NotesViewModel, onNew: () -> Unit, onOpen: (Note) -> Unit, on
                 Spacer(Modifier.height(20.dp))
                 Text("MIEJSCA", modifier = Modifier.padding(start = 5.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(7.dp))
-                FolderNavItem("Wszystkie", selectedFolder == null, null) { vm.selectFolder(null) }
-                FolderNavItem("Bez folderu", selectedFolder == -1L, null) { vm.selectFolder(-1L) }
+               FolderNavItem("Wszystkie", selectedFolder == null, null, onClick = { vm.selectFolder(null) })
+FolderNavItem("Bez folderu", selectedFolder == -1L, null, onClick = { vm.selectFolder(-1L) })
                 HorizontalDivider(Modifier.padding(vertical = 8.dp))
                 LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     items(folders, key = { it.id }) { folder ->
