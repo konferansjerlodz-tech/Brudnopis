@@ -115,7 +115,7 @@ class NotesViewModel(
                 val storedName = UUID.randomUUID().toString() + if (extension.isNotBlank()) ".$extension" else ""
                 val directory = File(appContext.filesDir, "attachments").apply { mkdirs() }
                 val destination = File(directory, storedName)
-                resolver.openInputStream(uri)?.use { input -> destination.outputStream().use(input::copyTo) }
+                resolver.openInputStream(uri)?.use { input -> destination.outputStream().use { output -> input.copyTo(output) } }
                     ?: throw IllegalStateException("Nie można odczytać wybranego pliku")
                 attachmentDao.insert(NoteAttachment(
                     noteId = noteId,
