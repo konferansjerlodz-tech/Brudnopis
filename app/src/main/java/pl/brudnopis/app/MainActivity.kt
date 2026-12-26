@@ -217,6 +217,7 @@ fun BrudnopisApp(vm: NotesViewModel) {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(vm: NotesViewModel, onNew: () -> Unit, onOpen: (Note) -> Unit, onSettings: () -> Unit) {
     val notes by vm.notes.collectAsState()
