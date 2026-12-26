@@ -31,6 +31,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
@@ -161,27 +164,27 @@ fun BrudnopisApp(vm: NotesViewModel) {
 
     MaterialTheme(
         colorScheme = if (dark) darkColorScheme(
-            primary = Color(0xFFA8CDBD),
-            onPrimary = Color(0xFF17382E),
-            primaryContainer = Color(0xFF29483D),
-            onPrimaryContainer = Color(0xFFD5EBDD),
-            secondary = Color(0xFFE2A17F),
-            surface = Color(0xFF1B2621),
-            surfaceVariant = Color(0xFF293630),
-            onSurface = Color(0xFFE6EEE9),
-            onSurfaceVariant = Color(0xFFB3C1B9),
-            background = Color(0xFF111A16)
+            primary = Color(0xFFB9B2FF),
+            onPrimary = Color(0xFF17152F),
+            primaryContainer = Color(0xFF302C55),
+            onPrimaryContainer = Color(0xFFE5E1FF),
+            secondary = Color(0xFF9EC7E8),
+            surface = Color(0xFF171A30),
+            surfaceVariant = Color(0xFF252943),
+            onSurface = Color(0xFFF0F0FA),
+            onSurfaceVariant = Color(0xFFB5B8D0),
+            background = Color(0xFF0D1022)
         ) else lightColorScheme(
-            primary = Color(0xFF315C52),
+            primary = Color(0xFF55518B),
             onPrimary = Color.White,
-            primaryContainer = Color(0xFFDCEBE3),
-            onPrimaryContainer = Color(0xFF173B32),
-            secondary = Color(0xFFB36B4B),
-            surface = Color(0xFFFFFEFA),
-            surfaceVariant = Color(0xFFEAE8E0),
-            onSurface = Color(0xFF242A27),
-            onSurfaceVariant = Color(0xFF68736D),
-            background = Color(0xFFF4F2EC)
+            primaryContainer = Color(0xFFE5E3FA),
+            onPrimaryContainer = Color(0xFF29264D),
+            secondary = Color(0xFF6689A8),
+            surface = Color(0xFFFCFBFF),
+            surfaceVariant = Color(0xFFE9E9F3),
+            onSurface = Color(0xFF24243A),
+            onSurfaceVariant = Color(0xFF6D7088),
+            background = Color(0xFFF2F2F9)
         )
     ) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -289,7 +292,10 @@ fun HomeScreen(vm: NotesViewModel, onNew: () -> Unit, onOpen: (Note) -> Unit, on
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Spacer(Modifier.height(18.dp))
+            if (!showFolders) {
+                MoonlitHeader()
+                Spacer(Modifier.height(16.dp))
+            }
 
             if (!showFolders) {
                 OutlinedTextField(
@@ -428,6 +434,66 @@ fun HomeScreen(vm: NotesViewModel, onNew: () -> Unit, onOpen: (Note) -> Unit, on
             }) { Text("Usuń") } },
             dismissButton = { TextButton(onClick = { folderToDelete = null }) { Text("Anuluj") } }
         )
+    }
+}
+
+@Composable
+fun MoonlitHeader() {
+    val isDark = MaterialTheme.colorScheme.background == Color(0xFF0D1022)
+    Box(
+        modifier = Modifier.fillMaxWidth().height(142.dp),
+        contentAlignment = Alignment.CenterStart
+    ) {
+        Canvas(Modifier.fillMaxSize()) {
+            drawRect(
+                brush = Brush.linearGradient(
+                    colors = if (isDark) listOf(Color(0xFF25264C), Color(0xFF171A35), Color(0xFF30304E))
+                    else listOf(Color(0xFFDADDF2), Color(0xFFBFC8E0), Color(0xFFE7E5F2))
+                )
+            )
+            val moon = Offset(size.width * 0.79f, size.height * 0.34f)
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0x66D9D4FF), Color.Transparent),
+                    center = moon,
+                    radius = size.height * 0.62f
+                ),
+                radius = size.height * 0.62f,
+                center = moon
+            )
+            drawCircle(Color(0xFFE9E7F7), radius = size.height * 0.235f, center = moon)
+            drawCircle(Color(0xFFD0CDE8), radius = size.height * 0.045f, center = Offset(moon.x - 12.dp.toPx(), moon.y - 8.dp.toPx()))
+            drawCircle(Color(0xFFD0CDE8), radius = size.height * 0.027f, center = Offset(moon.x + 13.dp.toPx(), moon.y + 13.dp.toPx()))
+            drawCircle(Color(0xFFD0CDE8), radius = size.height * 0.018f, center = Offset(moon.x - 2.dp.toPx(), moon.y + 22.dp.toPx()))
+            for (i in 0..3) {
+                val y = size.height * (0.67f + i * 0.075f)
+                drawLine(
+                    color = if (isDark) Color(0x337F8DBD) else Color(0x557A83AA),
+                    start = Offset(0f, y),
+                    end = Offset(size.width, y - 5.dp.toPx()),
+                    strokeWidth = (7 + i * 2).dp.toPx()
+                )
+            }
+            drawCircle(
+                color = if (isDark) Color(0x448F9BCB) else Color(0x557D88AE),
+                radius = size.height * 0.31f,
+                center = Offset(size.width * 0.98f, size.height * 1.08f),
+                style = Stroke(width = 1.dp.toPx())
+            )
+        }
+        Column(Modifier.padding(start = 18.dp, end = 112.dp)) {
+            Text(
+                "Chwila ciszy.",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = if (isDark) Color(0xFFF3F0FF) else Color(0xFF292B4A)
+            )
+            Text(
+                "Zapisz to, co ważne.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (isDark) Color(0xFFD1D0E8) else Color(0xFF4F5576)
+            )
+        }
     }
 }
 
