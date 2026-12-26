@@ -57,3 +57,16 @@ interface FolderDao {
     @Query("SELECT COUNT(*) FROM notes WHERE folderId = :folderId")
     suspend fun noteCount(folderId: Long): Int
 }
+
+
+@Dao
+interface AttachmentDao {
+    @Query("SELECT * FROM attachments WHERE noteId = :noteId ORDER BY createdAt DESC")
+    fun observeForNote(noteId: Long): Flow<List<NoteAttachment>>
+
+    @Insert
+    suspend fun insert(attachment: NoteAttachment): Long
+
+    @Delete
+    suspend fun delete(attachment: NoteAttachment)
+}
