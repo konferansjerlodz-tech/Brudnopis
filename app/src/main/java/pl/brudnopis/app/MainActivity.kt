@@ -226,128 +226,185 @@ fun HomeScreen(vm: NotesViewModel, onNew: () -> Unit, onOpen: (Note) -> Unit, on
     var showAddFolder by remember { mutableStateOf(false) }
     var folderName by remember { mutableStateOf("") }
     var folderToDelete by remember { mutableStateOf<Folder?>(null) }
+    var showFolders by remember { mutableStateOf(false) }
 
-    Row(Modifier.fillMaxSize()) {
-        Surface(
-            color = MaterialTheme.colorScheme.surface,
-            modifier = Modifier.width(124.dp).fillMaxHeight(),
-            tonalElevation = 1.dp
-        ) {
-            Column(Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 18.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 4.dp)) {
-                    Surface(color = MaterialTheme.colorScheme.primary, shape = RoundedCornerShape(10.dp), modifier = Modifier.size(28.dp)) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Text("B", color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.ExtraBold)
-                        }
-                    }
-                    Spacer(Modifier.width(6.dp))
-                    Text("BRUDNOPIS", color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.ExtraBold, maxLines = 1)
-                }
-                Spacer(Modifier.height(27.dp))
-                Text("TWOJA PRZESTRZEŃ", modifier = Modifier.padding(start = 5.dp), style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold, maxLines = 1)
-                Spacer(Modifier.height(10.dp))
-                FolderNavItem("Wszystkie", selectedFolder == null, null, onClick = { vm.selectFolder(null) })
-                FolderNavItem("Bez folderu", selectedFolder == -1L, null, onClick = { vm.selectFolder(-1L) })
-                HorizontalDivider(Modifier.padding(vertical = 10.dp), color = MaterialTheme.colorScheme.surfaceVariant)
-                LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    items(folders, key = { it.id }) { folder ->
-                        FolderNavItem(folder.name, selectedFolder == folder.id, folder,
-                            onClick = { vm.selectFolder(folder.id) }, onDelete = { folderToDelete = folder })
-                    }
-                }
-                TextButton(onClick = { folderName = ""; showAddFolder = true },
-                    modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = 4.dp)) {
-                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(3.dp))
-                    Text("Nowy folder", style = MaterialTheme.typography.labelMedium, maxLines = 1)
-                }
-                HorizontalDivider(Modifier.padding(vertical = 6.dp), color = MaterialTheme.colorScheme.surfaceVariant)
-                TextButton(onClick = onSettings, modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = 4.dp)) {
-                    Icon(Icons.Default.Settings, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(3.dp))
-                    Text("Ustawienia", style = MaterialTheme.typography.labelSmall, maxLines = 1)
-                }
-            }
-        }
-
-        Box(Modifier.weight(1f).fillMaxHeight()) {
-            Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-                Spacer(Modifier.height(25.dp))
-                Text("TWÓJ NOTATNIK", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(7.dp))
-                Text("Miejsce na\nTwoje myśli", style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground, lineHeight = MaterialTheme.typography.headlineMedium.lineHeight)
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    when (selectedFolder) {
-                        null -> "Wszystko, co chcesz zachować."
-                        -1L -> "Notatki bez folderu."
-                        else -> folders.firstOrNull { it.id == selectedFolder }?.name ?: "Wybrany folder"
-                    },
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = {
+            TopAppBarCompatHome(
+                title = "Brudnopis",
+                onSettings = onSettings
+            )
+        },
+        bottomBar = {
+            NavigationBar(
+                containerColor = MaterialTheme.colorScheme.surface,
+                tonalElevation = 3.dp
+            ) {
+                NavigationBarItem(
+                    selected = !showFolders,
+                    onClick = { showFolders = false },
+                    icon = { Icon(Icons.Default.FolderOpen, contentDescription = null) },
+                    label = { Text("Notatki") }
                 )
-                Spacer(Modifier.height(19.dp))
+                NavigationBarItem(
+                    selected = showFolders,
+                    onClick = { showFolders = true },
+                    icon = { Icon(Icons.Default.Folder, contentDescription = null) },
+                    label = { Text("Foldery") }
+                )
+                NavigationBarItem(
+                    selected = false,
+                    onClick = onSettings,
+                    icon = { Icon(Icons.Default.Settings, contentDescription = null) },
+                    label = { Text("Ustawienia") }
+                )
+            }
+        },
+        floatingActionButton = {
+            FloatingActionButton(
+                onClick = onNew,
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+                shape = RoundedCornerShape(18.dp)
+            ) { Icon(Icons.Default.Add, contentDescription = "Nowa notatka") }
+        }
+    ) { padding ->
+        Column(
+            Modifier.fillMaxSize().padding(padding)
+                .padding(horizontal = 20.dp)
+        ) {
+            Spacer(Modifier.height(18.dp))
+            Text(
+                if (showFolders) "Twoja przestrzeń" else "Witaj w swoim notatniku",
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onBackground
+            )
+            Spacer(Modifier.height(5.dp))
+            Text(
+                if (showFolders) "Wybierz miejsce, w którym chcesz pracować."
+                else "Wszystkie ważne myśli w jednym miejscu.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(18.dp))
+
+            if (!showFolders) {
                 OutlinedTextField(
-                    value = query, onValueChange = vm::search, modifier = Modifier.fillMaxWidth(),
-                    placeholder = { Text("Szukaj notatek…", maxLines = 1) },
+                    value = query,
+                    onValueChange = vm::search,
+                    modifier = Modifier.fillMaxWidth(),
+                    placeholder = { Text("Szukaj notatek") },
                     leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                    singleLine = true, shape = RoundedCornerShape(16.dp),
+                    singleLine = true,
+                    shape = RoundedCornerShape(18.dp),
                     colors = OutlinedTextFieldDefaults.colors(
                         unfocusedContainerColor = MaterialTheme.colorScheme.surface,
                         focusedContainerColor = MaterialTheme.colorScheme.surface,
-                        unfocusedBorderColor = MaterialTheme.colorScheme.surfaceVariant,
+                        unfocusedBorderColor = Color.Transparent,
                         focusedBorderColor = MaterialTheme.colorScheme.primary
                     )
                 )
-                Spacer(Modifier.height(19.dp))
+                Spacer(Modifier.height(20.dp))
+                Text("Foldery", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(10.dp))
+                if (folders.isEmpty()) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.surface,
+                        shape = RoundedCornerShape(18.dp),
+                        modifier = Modifier.fillMaxWidth().clickable { showFolders = true }
+                    ) {
+                        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.Folder, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                            Spacer(Modifier.width(10.dp))
+                            Text("Utwórz pierwszy folder", color = MaterialTheme.colorScheme.onSurface)
+                        }
+                    }
+                } else {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        folders.take(2).forEach { folder ->
+                            Surface(
+                                color = if (selectedFolder == folder.id) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+                                shape = RoundedCornerShape(16.dp),
+                                modifier = Modifier.weight(1f).clickable { vm.selectFolder(folder.id) }
+                            ) {
+                                Row(Modifier.padding(horizontal = 12.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Default.Folder, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(19.dp))
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(folder.name, maxLines = 1, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                                }
+                            }
+                        }
+                    }
+                    if (folders.size > 2) {
+                        Spacer(Modifier.height(8.dp))
+                        TextButton(onClick = { showFolders = true }, contentPadding = PaddingValues(0.dp)) {
+                            Text("Zobacz wszystkie foldery")
+                        }
+                    }
+                }
+                Spacer(Modifier.height(22.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(if (query.isBlank()) "Ostatnie notatki" else "Wyniki wyszukiwania",
                         style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.weight(1f))
-                    Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(30.dp)) {
-                        Text("${notes.size}", modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                            style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
+                    Text("${notes.size}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                Spacer(Modifier.height(11.dp))
+                Spacer(Modifier.height(10.dp))
                 if (notes.isEmpty()) {
-                    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                        Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = RoundedCornerShape(22.dp), modifier = Modifier.size(72.dp)) {
+                    Column(
+                        Modifier.fillMaxWidth().weight(1f),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = RoundedCornerShape(24.dp), modifier = Modifier.size(76.dp)) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(Icons.Default.FolderOpen, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(34.dp))
                             }
                         }
-                        Spacer(Modifier.height(16.dp))
-                        Text(if (query.isBlank()) "Zacznij od jednej myśli" else "Nic tu nie znaleźliśmy",
+                        Spacer(Modifier.height(15.dp))
+                        Text(if (query.isBlank()) "Zacznij od jednej myśli" else "Brak wyników",
                             fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
                         Spacer(Modifier.height(5.dp))
-                        Text(if (query.isBlank()) "Zapisz coś, do czego chcesz wrócić." else "Spróbuj wpisać inną frazę.",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-                        if (query.isBlank()) {
-                            Spacer(Modifier.height(18.dp))
-                            Button(onClick = onNew, shape = RoundedCornerShape(14.dp)) {
-                                Icon(Icons.Default.Add, contentDescription = null)
-                                Spacer(Modifier.width(6.dp))
-                                Text("Utwórz notatkę")
-                            }
-                        }
+                        Text("Zapisz coś, do czego chcesz wrócić.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                     }
                 } else {
-                    LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom = 104.dp)) {
+                    LazyColumn(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        contentPadding = PaddingValues(bottom = 20.dp)
+                    ) {
                         items(notes, key = { it.id }) { note -> NoteCard(note, onClick = { onOpen(note) }) }
                     }
                 }
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Twoje foldery", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.weight(1f))
+                    TextButton(onClick = { folderName = ""; showAddFolder = true }) {
+                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(17.dp))
+                        Text("Dodaj")
+                    }
+                }
+                LazyColumn(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(9.dp),
+                    contentPadding = PaddingValues(bottom = 20.dp)
+                ) {
+                    item {
+                        FolderChoiceCard("Wszystkie notatki", selectedFolder == null, { vm.selectFolder(null) }, null)
+                    }
+                    item {
+                        FolderChoiceCard("Bez folderu", selectedFolder == -1L, { vm.selectFolder(-1L) }, null)
+                    }
+                    items(folders, key = { it.id }) { folder ->
+                        FolderChoiceCard(folder.name, selectedFolder == folder.id, { vm.selectFolder(folder.id) }) {
+                            folderToDelete = folder
+                        }
+                    }
+                }
             }
-            ExtendedFloatingActionButton(
-                onClick = onNew,
-                modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-                shape = RoundedCornerShape(17.dp),
-                icon = { Icon(Icons.Default.Add, contentDescription = null) },
-                text = { Text("Nowa notatka", fontWeight = FontWeight.SemiBold) }
-            )
         }
     }
 
@@ -373,6 +430,45 @@ fun HomeScreen(vm: NotesViewModel, onNew: () -> Unit, onOpen: (Note) -> Unit, on
     }
 }
 
+@Composable
+fun TopAppBarCompatHome(title: String, onSettings: () -> Unit) {
+    Surface(color = MaterialTheme.colorScheme.background) {
+        Row(
+            Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 20.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Surface(color = MaterialTheme.colorScheme.primary, shape = RoundedCornerShape(12.dp), modifier = Modifier.size(36.dp)) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text("B", color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.titleMedium)
+                }
+            }
+            Spacer(Modifier.width(10.dp))
+            Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            IconButton(onClick = onSettings) {
+                Icon(Icons.Default.Settings, contentDescription = "Ustawienia", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+@Composable
+fun FolderChoiceCard(name: String, selected: Boolean, onClick: () -> Unit, onDelete: (() -> Unit)? = null) {
+    Surface(
+        color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(17.dp),
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)
+    ) {
+        Row(Modifier.padding(horizontal = 15.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Default.Folder, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.width(12.dp))
+            Text(name, modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+            if (selected) Text("Wybrany", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+            if (onDelete != null) IconButton(onClick = onDelete, modifier = Modifier.size(34.dp)) {
+                Icon(Icons.Default.Delete, contentDescription = "Usuń folder", modifier = Modifier.size(17.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
 @Composable
 fun FolderNavItem(name: String, selected: Boolean, folder: Folder? = null, onClick: () -> Unit, onDelete: (() -> Unit)? = null) {
     Row(
