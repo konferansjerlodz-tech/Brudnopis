@@ -1,6 +1,7 @@
 package pl.brudnopis.app
 
 import android.os.Bundle
+import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -24,6 +25,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.preferencesDataStore
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -31,10 +36,14 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.map
 import pl.brudnopis.app.data.*
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+
+private val Context.settingsDataStore by preferencesDataStore(name = "brudnopis_settings")
+private val DARK_MODE_KEY = booleanPreferencesKey("dark_mode")
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -88,7 +97,11 @@ class NotesViewModel(private val dao: NoteDao, private val folderDao: FolderDao)
 
 @Composable
 fun BrudnopisApp(vm: NotesViewModel) {
-    var dark by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val dark by remember(context) {
+        context.settingsDataStore.data.map { preferences -> preferences[DARK_MODE_KEY] ?: false }
+    }.collectAsState(initial = false)
     var selected by remember { mutableStateOf<Note?>(null) }
     var creating by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
@@ -100,7 +113,7 @@ fun BrudnopisApp(vm: NotesViewModel) {
     ) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             when {
-                showSettings -> SettingsScreen(dark, { dark = it }, { showSettings = false })
+                showSettings -> SettingsScreen(dark, { enabled -> scope.launch { context.settingsDataStore.edit { it[DARK_MODE_KEY] = enabled } } }, { showSettings = false })
                 selected != null || creating -> {
                     val note = selected
                     EditorScreen(
@@ -138,63 +151,84 @@ fun HomeScreen(vm: NotesViewModel, onNew: () -> Unit, onOpen: (Note) -> Unit, on
     var folderToDelete by remember { mutableStateOf<Folder?>(null) }
 
     Row(Modifier.fillMaxSize()) {
-        // Stały panel nawigacyjny; na telefonie ma kompaktową szerokość.
-        Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.width(132.dp).fillMaxHeight(), tonalElevation = 1.dp) {
+        Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.width(116.dp).fillMaxHeight(), tonalElevation = 2.dp) {
             Column(Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 18.dp)) {
                 Text("BRUDNOPIS", modifier = Modifier.padding(horizontal = 5.dp), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold)
-                Spacer(Modifier.height(20.dp))
-                Text("MIEJSCA", modifier = Modifier.padding(start = 5.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(7.dp))
-               FolderNavItem("Wszystkie", selectedFolder == null, null, onClick = { vm.selectFolder(null) })
-FolderNavItem("Bez folderu", selectedFolder == -1L, null, onClick = { vm.selectFolder(-1L) })
-                HorizontalDivider(Modifier.padding(vertical = 8.dp))
-                LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Spacer(Modifier.height(24.dp))
+                Text("BIBLIOTEKA", modifier = Modifier.padding(start = 5.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(9.dp))
+                FolderNavItem("Wszystkie", selectedFolder == null, null, onClick = { vm.selectFolder(null) })
+                FolderNavItem("Bez folderu", selectedFolder == -1L, null, onClick = { vm.selectFolder(-1L) })
+                HorizontalDivider(Modifier.padding(vertical = 9.dp))
+                LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     items(folders, key = { it.id }) { folder ->
                         FolderNavItem(folder.name, selectedFolder == folder.id, folder, onClick = { vm.selectFolder(folder.id) }, onDelete = { folderToDelete = folder })
                     }
                 }
                 TextButton(onClick = { folderName = ""; showAddFolder = true }, contentPadding = PaddingValues(horizontal = 4.dp)) {
                     Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(3.dp)); Text("Folder", style = MaterialTheme.typography.labelMedium)
+                    Spacer(Modifier.width(3.dp))
+                    Text("Folder", style = MaterialTheme.typography.labelMedium)
                 }
                 HorizontalDivider(Modifier.padding(vertical = 6.dp))
                 TextButton(onClick = onSettings, contentPadding = PaddingValues(horizontal = 4.dp)) {
                     Icon(Icons.Default.Settings, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(3.dp)); Text("Ustawienia", style = MaterialTheme.typography.labelSmall)
+                    Spacer(Modifier.width(3.dp))
+                    Text("Wygląd", style = MaterialTheme.typography.labelSmall)
                 }
             }
         }
-        Column(Modifier.weight(1f).fillMaxHeight().padding(horizontal = 12.dp)) {
-            Spacer(Modifier.height(18.dp))
-            Text("Twoje notatki", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            Text(when (selectedFolder) {
-                null -> "Wszystkie zapisane notatki"
-                -1L -> "Notatki bez folderu"
-                else -> folders.firstOrNull { it.id == selectedFolder }?.name ?: "Folder"
-            }, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.height(12.dp))
-            OutlinedTextField(
-                value = query, onValueChange = vm::search, modifier = Modifier.fillMaxWidth(),
-                placeholder = { Text("Szukaj…", maxLines = 1) }, leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                singleLine = true, shape = RoundedCornerShape(14.dp)
-            )
-            Spacer(Modifier.height(12.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("${notes.size} notatek", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.weight(1f))
-                IconButton(onClick = onNew) { Icon(Icons.Default.Add, contentDescription = "Nowa notatka") }
+        Box(Modifier.weight(1f).fillMaxHeight()) {
+            Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+                Spacer(Modifier.height(24.dp))
+                Text("Twoje notatki", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
+                Spacer(Modifier.height(3.dp))
+                Text(
+                    when (selectedFolder) {
+                        null -> "Wszystko, co chcesz zapamiętać"
+                        -1L -> "Notatki bez folderu"
+                        else -> folders.firstOrNull { it.id == selectedFolder }?.name ?: "Wybrany folder"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(18.dp))
+                OutlinedTextField(value = query, onValueChange = vm::search, modifier = Modifier.fillMaxWidth(),
+                    placeholder = { Text("Szukaj w notatkach…", maxLines = 1) },
+                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                    singleLine = true, shape = RoundedCornerShape(18.dp))
+                Spacer(Modifier.height(14.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (query.isBlank()) "Ostatnie notatki" else "Wyniki wyszukiwania", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.weight(1f))
+                    Text("${notes.size}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Spacer(Modifier.height(10.dp))
+                if (notes.isEmpty()) {
+                    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                        Icon(Icons.Default.FolderOpen, contentDescription = null, tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.65f), modifier = Modifier.size(42.dp))
+                        Spacer(Modifier.height(12.dp))
+                        Text(if (query.isBlank()) "Tu zaczyna się Twój brudnopis" else "Nie znaleziono notatek", fontWeight = FontWeight.SemiBold)
+                        Spacer(Modifier.height(5.dp))
+                        Text(if (query.isBlank()) "Zapisz pierwszą myśl, zanim ucieknie." else "Spróbuj wpisać inną frazę.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                        if (query.isBlank()) {
+                            Spacer(Modifier.height(16.dp))
+                            Button(onClick = onNew, shape = RoundedCornerShape(14.dp)) {
+                                Icon(Icons.Default.Add, contentDescription = null)
+                                Spacer(Modifier.width(6.dp))
+                                Text("Nowa notatka")
+                            }
+                        }
+                    }
+                } else {
+                    LazyColumn(verticalArrangement = Arrangement.spacedBy(11.dp), contentPadding = PaddingValues(bottom = 100.dp)) {
+                        items(notes, key = { it.id }) { note -> NoteCard(note, onClick = { onOpen(note) }) }
+                    }
+                }
             }
-            if (notes.isEmpty()) {
-                Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                    Text(if (query.isBlank()) "Tu jeszcze jest pusto" else "Nic nie znaleziono", fontWeight = FontWeight.SemiBold)
-                    Spacer(Modifier.height(6.dp))
-                    Text(if (query.isBlank()) "Dodaj pierwszą notatkę." else "Zmień wyszukiwaną frazę.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    if (query.isBlank()) { Spacer(Modifier.height(12.dp)); Button(onClick = onNew) { Text("Nowa notatka") } }
-                }
-            } else {
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(9.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
-                    items(notes, key = { it.id }) { note -> NoteCard(note, onClick = { onOpen(note) }) }
-                }
+            FloatingActionButton(onClick = onNew, modifier = Modifier.align(Alignment.BottomEnd).padding(18.dp),
+                containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary, shape = RoundedCornerShape(18.dp)) {
+                Icon(Icons.Default.Add, contentDescription = "Nowa notatka")
             }
         }
     }
@@ -206,13 +240,19 @@ FolderNavItem("Bez folderu", selectedFolder == -1L, null, onClick = { vm.selectF
         confirmButton = { TextButton(onClick = { vm.addFolder(folderName); showAddFolder = false }) { Text("Utwórz") } },
         dismissButton = { TextButton(onClick = { showAddFolder = false }) { Text("Anuluj") } }
     )
-    folderToDelete?.let { folder -> AlertDialog(
-        onDismissRequest = { folderToDelete = null },
-        title = { Text("Usunąć folder?") },
-        text = { Text("Folder „${folder.name}” zostanie usunięty. Notatki pozostaną w aplikacji i trafią do „Bez folderu”.") },
-        confirmButton = { TextButton(onClick = { vm.deleteFolder(folder); if (selectedFolder == folder.id) vm.selectFolder(null); folderToDelete = null }) { Text("Usuń") } },
-        dismissButton = { TextButton(onClick = { folderToDelete = null }) { Text("Anuluj") } }
-    ) }
+    folderToDelete?.let { folder ->
+        AlertDialog(
+            onDismissRequest = { folderToDelete = null },
+            title = { Text("Usunąć folder?") },
+            text = { Text("Folder „${folder.name}” zostanie usunięty. Notatki pozostaną w aplikacji i trafią do „Bez folderu”.") },
+            confirmButton = { TextButton(onClick = {
+                vm.deleteFolder(folder)
+                if (selectedFolder == folder.id) vm.selectFolder(null)
+                folderToDelete = null
+            }) { Text("Usuń") } },
+            dismissButton = { TextButton(onClick = { folderToDelete = null }) { Text("Anuluj") } }
+        )
+    }
 }
 
 @Composable
@@ -239,15 +279,23 @@ fun FolderNavItem(name: String, selected: Boolean, folder: Folder? = null, onCli
 
 @Composable
 fun NoteCard(note: Note, onClick: () -> Unit) {
-    ElevatedCard(modifier = Modifier.fillMaxWidth().clickable(onClick = onClick), shape = RoundedCornerShape(15.dp)) {
-        Column(Modifier.padding(13.dp)) {
+    ElevatedCard(onClick = onClick, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp),
+        elevation = CardDefaults.elevatedCardElevation(defaultElevation = 1.dp),
+        colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+        Column(Modifier.padding(16.dp)) {
             Text(note.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 2)
-            if (note.content.isNotBlank()) { Spacer(Modifier.height(5.dp)); Text(note.content, maxLines = 2, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            Spacer(Modifier.height(8.dp))
+            if (note.content.isNotBlank()) {
+                Spacer(Modifier.height(7.dp))
+                Text(note.content.trim(), maxLines = 3, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(if (note.tags.isNotBlank()) note.tags.split(",").joinToString("  ") { "#${it.trim()}" } else "",
-                    modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, maxLines = 1)
-                Text(SimpleDateFormat("dd.MM.yy", Locale("pl", "PL")).format(Date(note.updatedAt)), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (note.tags.isNotBlank()) {
+                    Text(note.tags.split(",").map { it.trim() }.filter { it.isNotBlank() }.take(3).joinToString("  ") { "#${it}" },
+                        modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, maxLines = 1)
+                } else { Spacer(Modifier.weight(1f)) }
+                Text(SimpleDateFormat("dd.MM.yyyy", Locale("pl", "PL")).format(Date(note.updatedAt)),
+                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -304,7 +352,7 @@ fun SettingsScreen(dark: Boolean, onDarkChange: (Boolean) -> Unit, onBack: () ->
         Spacer(Modifier.height(24.dp)); Text("Wygląd", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         Row(Modifier.fillMaxWidth().clickable { onDarkChange(false) }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) { Text("Jasny motyw", Modifier.weight(1f)); RadioButton(selected = !dark, onClick = { onDarkChange(false) }) }
         Row(Modifier.fillMaxWidth().clickable { onDarkChange(true) }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) { Text("Ciemny motyw", Modifier.weight(1f)); RadioButton(selected = dark, onClick = { onDarkChange(true) }) }
-        Spacer(Modifier.height(20.dp)); Text("Brudnopis 0.2.0", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(20.dp)); Text("Brudnopis 0.3.0", color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text("Notatki i foldery są przechowywane lokalnie na tym urządzeniu.", color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
