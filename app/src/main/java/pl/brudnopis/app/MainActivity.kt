@@ -35,6 +35,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
@@ -156,7 +157,7 @@ fun BrudnopisApp(vm: NotesViewModel) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val dark by remember(context) {
-        context.settingsDataStore.data.map { preferences -> preferences[DARK_MODE_KEY] ?: false }
+        context.settingsDataStore.data.map { preferences -> preferences[DARK_MODE_KEY] ?: true }
     }.collectAsState(initial = false)
     var selected by remember { mutableStateOf<Note?>(null) }
     var creating by remember { mutableStateOf(false) }
@@ -165,16 +166,16 @@ fun BrudnopisApp(vm: NotesViewModel) {
 
     MaterialTheme(
         colorScheme = if (dark) darkColorScheme(
-            primary = Color(0xFFB9B2FF),
-            onPrimary = Color(0xFF17152F),
-            primaryContainer = Color(0xFF302C55),
-            onPrimaryContainer = Color(0xFFE5E1FF),
-            secondary = Color(0xFF9EC7E8),
-            surface = Color(0xFF171A30),
-            surfaceVariant = Color(0xFF252943),
-            onSurface = Color(0xFFF0F0FA),
-            onSurfaceVariant = Color(0xFFB5B8D0),
-            background = Color(0xFF0D1022)
+            primary = Color(0xFFB7A1FF),
+            onPrimary = Color(0xFF17132B),
+            primaryContainer = Color(0xFF29294B),
+            onPrimaryContainer = Color(0xFFE8E1FF),
+            secondary = Color(0xFF91C8E8),
+            surface = Color(0xFF171D36),
+            surfaceVariant = Color(0xFF222B49),
+            onSurface = Color(0xFFF4F2FF),
+            onSurfaceVariant = Color(0xFFB5BEDB),
+            background = Color(0xFF090F25)
         ) else lightColorScheme(
             primary = Color(0xFF55518B),
             onPrimary = Color.White,
@@ -280,22 +281,22 @@ fun HomeScreen(vm: NotesViewModel, onNew: () -> Unit, onOpen: (Note) -> Unit, on
                 .padding(horizontal = 20.dp)
         ) {
             Spacer(Modifier.height(18.dp))
-            Text(
-                if (showFolders) "Twoja przestrzeń" else "Witaj w swoim notatniku",
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onBackground
-            )
-            Spacer(Modifier.height(5.dp))
-            Text(
-                if (showFolders) "Wybierz miejsce, w którym chcesz pracować."
-                else "Wszystkie ważne myśli w jednym miejscu.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
             if (!showFolders) {
                 MoonlitHeader()
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(18.dp))
+            } else {
+                Text(
+                    "Twoja przestrzeń",
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+                Text(
+                    "Wybierz miejsce, w którym chcesz pracować.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(18.dp))
             }
 
             if (!showFolders) {
@@ -303,7 +304,7 @@ fun HomeScreen(vm: NotesViewModel, onNew: () -> Unit, onOpen: (Note) -> Unit, on
                     value = query,
                     onValueChange = vm::search,
                     modifier = Modifier.fillMaxWidth(),
-                    placeholder = { Text("Szukaj notatek") },
+                    placeholder = { Text("Szukaj notatek…") },
                     leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                     singleLine = true,
                     shape = RoundedCornerShape(18.dp),
@@ -362,9 +363,9 @@ fun HomeScreen(vm: NotesViewModel, onNew: () -> Unit, onOpen: (Note) -> Unit, on
                 Spacer(Modifier.height(10.dp))
                 if (notes.isEmpty()) {
                     Column(
-                        Modifier.fillMaxWidth().weight(1f),
+                        Modifier.fillMaxWidth().weight(1f).padding(top = 26.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
+                        verticalArrangement = Arrangement.Top
                     ) {
                         Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = RoundedCornerShape(24.dp), modifier = Modifier.size(76.dp)) {
                             Box(contentAlignment = Alignment.Center) {
@@ -440,59 +441,110 @@ fun HomeScreen(vm: NotesViewModel, onNew: () -> Unit, onOpen: (Note) -> Unit, on
 
 @Composable
 fun MoonlitHeader() {
-    val isDark = MaterialTheme.colorScheme.background == Color(0xFF0D1022)
+    val isDark = MaterialTheme.colorScheme.background == Color(0xFF090F25)
     Box(
-        modifier = Modifier.fillMaxWidth().height(142.dp),
-        contentAlignment = Alignment.CenterStart
+        modifier = Modifier.fillMaxWidth().height(204.dp)
+            .clip(RoundedCornerShape(26.dp)),
+        contentAlignment = Alignment.BottomStart
     ) {
         Canvas(Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
             drawRect(
-                brush = Brush.linearGradient(
-                    colors = if (isDark) listOf(Color(0xFF25264C), Color(0xFF171A35), Color(0xFF30304E))
-                    else listOf(Color(0xFFDADDF2), Color(0xFFBFC8E0), Color(0xFFE7E5F2))
+                brush = Brush.verticalGradient(
+                    if (isDark) listOf(Color(0xFF101A3A), Color(0xFF26365D), Color(0xFF182846))
+                    else listOf(Color(0xFFDCE4F5), Color(0xFFB9C9E2), Color(0xFF879DBD))
                 )
             )
-            val moon = Offset(size.width * 0.79f, size.height * 0.34f)
+            // Rozproszone gwiazdy na nocnym niebie.
+            val stars = listOf(
+                Offset(w*.10f,h*.14f), Offset(w*.22f,h*.22f), Offset(w*.39f,h*.11f),
+                Offset(w*.54f,h*.20f), Offset(w*.68f,h*.12f), Offset(w*.91f,h*.22f),
+                Offset(w*.15f,h*.38f), Offset(w*.47f,h*.34f)
+            )
+            stars.forEachIndexed { i, p ->
+                drawCircle(Color(0xBFE8E9FF), radius = if(i%3==0) 2.2.dp.toPx() else 1.2.dp.toPx(), center = p)
+            }
+            val moon = Offset(w*.77f,h*.31f)
             drawCircle(
                 brush = Brush.radialGradient(
-                    colors = listOf(Color(0x66D9D4FF), Color.Transparent),
-                    center = moon,
-                    radius = size.height * 0.62f
-                ),
-                radius = size.height * 0.62f,
-                center = moon
+                    listOf(Color(0x77D8D5FF), Color(0x22D8D5FF), Color.Transparent),
+                    center = moon, radius = h*.48f
+                ), radius = h*.48f, center = moon
             )
-            drawCircle(Color(0xFFE9E7F7), radius = size.height * 0.235f, center = moon)
-            drawCircle(Color(0xFFD0CDE8), radius = size.height * 0.045f, center = Offset(moon.x - 12.dp.toPx(), moon.y - 8.dp.toPx()))
-            drawCircle(Color(0xFFD0CDE8), radius = size.height * 0.027f, center = Offset(moon.x + 13.dp.toPx(), moon.y + 13.dp.toPx()))
-            drawCircle(Color(0xFFD0CDE8), radius = size.height * 0.018f, center = Offset(moon.x - 2.dp.toPx(), moon.y + 22.dp.toPx()))
-            for (i in 0..3) {
-                val y = size.height * (0.67f + i * 0.075f)
-                drawLine(
-                    color = if (isDark) Color(0x337F8DBD) else Color(0x557A83AA),
-                    start = Offset(0f, y),
-                    end = Offset(size.width, y - 5.dp.toPx()),
-                    strokeWidth = (7 + i * 2).dp.toPx()
+            drawCircle(
+                brush = Brush.linearGradient(listOf(Color(0xFFFFFCF1), Color(0xFFDADAF3))),
+                radius = h*.205f, center = moon
+            )
+            // Cienie kraterów.
+            drawCircle(Color(0xFFD0D1E8), h*.033f, Offset(moon.x-h*.055f,moon.y-h*.035f))
+            drawCircle(Color(0xFFD0D1E8), h*.022f, Offset(moon.x+h*.065f,moon.y+h*.055f))
+            drawCircle(Color(0xFFD0D1E8), h*.014f, Offset(moon.x-h*.015f,moon.y+h*.095f))
+
+            // Dalekie pasma gór.
+            val far = androidx.compose.ui.graphics.Path().apply {
+                moveTo(0f,h*.72f); lineTo(w*.16f,h*.49f); lineTo(w*.28f,h*.63f)
+                lineTo(w*.45f,h*.43f); lineTo(w*.62f,h*.67f); lineTo(w*.78f,h*.50f)
+                lineTo(w,h*.69f); lineTo(w,h); lineTo(0f,h); close()
+            }
+            drawPath(far, Color(0xFF34466D))
+            val near = androidx.compose.ui.graphics.Path().apply {
+                moveTo(0f,h*.78f); lineTo(w*.18f,h*.64f); lineTo(w*.32f,h*.76f)
+                lineTo(w*.53f,h*.61f); lineTo(w*.72f,h*.77f); lineTo(w*.89f,h*.62f)
+                lineTo(w,h*.72f); lineTo(w,h); lineTo(0f,h); close()
+            }
+            drawPath(near, Color(0xFF182844))
+            // Mgła nad doliną – miękkie, półprzezroczyste warstwy.
+            for (i in 0..4) {
+                val y = h*(.69f+i*.055f)
+                drawOval(
+                    brush = Brush.horizontalGradient(
+                        listOf(Color.Transparent, Color(0x447F9BC8), Color(0x669CB2D5), Color.Transparent)
+                    ),
+                    topLeft = Offset(-w*.08f,y),
+                    size = androidx.compose.ui.geometry.Size(w*1.18f,h*.10f)
                 )
             }
-            drawCircle(
-                color = if (isDark) Color(0x448F9BCB) else Color(0x557D88AE),
-                radius = size.height * 0.31f,
-                center = Offset(size.width * 0.98f, size.height * 1.08f),
-                style = Stroke(width = 1.dp.toPx())
+            // Ciemny pierwszy plan i zarys sosen.
+            val forest = androidx.compose.ui.graphics.Path().apply {
+                moveTo(0f,h*.77f)
+                for (i in 0..18) {
+                    val x = w*i/18f
+                    val base = h*(.86f + ((i%3)*.018f))
+                    lineTo(x,base)
+                    lineTo(x-w*.018f,base-h*.11f)
+                    lineTo(x,base-h*.075f)
+                    lineTo(x+w*.018f,base-h*.11f)
+                    lineTo(x,base)
+                }
+                lineTo(w,h); lineTo(0f,h); close()
+            }
+            drawPath(forest, Color(0xFF101B32))
+            drawRect(
+                brush = Brush.verticalGradient(
+                    listOf(Color.Transparent, Color(0xAA0A142A)),
+                    startY = h*.70f, endY = h
+                )
             )
         }
-        Column(Modifier.padding(start = 18.dp, end = 112.dp)) {
+        Column(Modifier.padding(start = 20.dp, end = 118.dp, bottom = 22.dp)) {
             Text(
-                "Chwila ciszy.",
-                style = MaterialTheme.typography.titleLarge,
+                "Spisz to,",
+                style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold,
-                color = if (isDark) Color(0xFFF3F0FF) else Color(0xFF292B4A)
+                color = Color(0xFFF5F2FF)
             )
             Text(
-                "Zapisz to, co ważne.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = if (isDark) Color(0xFFD1D0E8) else Color(0xFF4F5576)
+                "co ważne…",
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
+                color = Color(0xFFF5F2FF)
+            )
+            Spacer(Modifier.height(5.dp))
+            Text(
+                "Twoje myśli. Twoje miejsce.",
+                style = MaterialTheme.typography.bodySmall,
+                color = Color(0xFFD5DDF3)
             )
         }
     }
