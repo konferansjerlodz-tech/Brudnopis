@@ -1,11 +1,10 @@
-name: Budowanie Brudnopisu APK v0.4.0
+name: Budowanie Brudnopisu APK
 
 on:
   workflow_dispatch:
   push:
     branches:
       - main
-      - feature/v0.3.0-modern-ui
       - feature/v0.4.0-design
 
 jobs:
