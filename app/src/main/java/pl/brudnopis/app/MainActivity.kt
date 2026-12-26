@@ -2,6 +2,13 @@ package pl.brudnopis.app
 
 import android.os.Bundle
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.FileProvider
+import java.io.File
+import java.util.UUID
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -51,14 +58,19 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val db = BrudnopisDatabase.get(applicationContext)
         setContent {
-            val vm: NotesViewModel = viewModel(factory = NotesViewModel.Factory(db.noteDao(), db.folderDao()))
+            val vm: NotesViewModel = viewModel(factory = NotesViewModel.Factory(db.noteDao(), db.folderDao(), db.attachmentDao(), applicationContext))
             BrudnopisApp(vm)
         }
     }
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class NotesViewModel(private val dao: NoteDao, private val folderDao: FolderDao) : ViewModel() {
+class NotesViewModel(
+    private val dao: NoteDao,
+    private val folderDao: FolderDao,
+    private val attachmentDao: AttachmentDao,
+    private val appContext: Context
+) : ViewModel() {
     private val query = MutableStateFlow("")
     private val selectedFolder = MutableStateFlow<Long?>(null) // null = wszystkie, -1 = bez folderu
     val searchText = query.asStateFlow()
@@ -90,9 +102,48 @@ class NotesViewModel(private val dao: NoteDao, private val folderDao: FolderDao)
     }
     fun delete(note: Note) { viewModelScope.launch { dao.delete(note) } }
 
-    class Factory(private val dao: NoteDao, private val folderDao: FolderDao) : ViewModelProvider.Factory {
+    fun attachments(noteId: Long): Flow<List<NoteAttachment>> = attachmentDao.observeForNote(noteId)
+
+    fun addAttachment(noteId: Long, uri: Uri) {
+        viewModelScope.launch {
+            runCatching {
+                val resolver = appContext.contentResolver
+                val displayName = resolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)
+                    ?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null } ?: "Załącznik"
+                val mimeType = resolver.getType(uri) ?: "application/octet-stream"
+                val extension = displayName.substringAfterLast('.', "")
+                val storedName = UUID.randomUUID().toString() + if (extension.isNotBlank()) ".$extension" else ""
+                val directory = File(appContext.filesDir, "attachments").apply { mkdirs() }
+                val destination = File(directory, storedName)
+                resolver.openInputStream(uri)?.use { input -> destination.outputStream().use(input::copyTo) }
+                    ?: throw IllegalStateException("Nie można odczytać wybranego pliku")
+                attachmentDao.insert(NoteAttachment(
+                    noteId = noteId,
+                    fileName = storedName,
+                    displayName = displayName,
+                    mimeType = mimeType,
+                    sizeBytes = destination.length()
+                ))
+            }
+        }
+    }
+
+    fun deleteAttachment(attachment: NoteAttachment) {
+        viewModelScope.launch {
+            File(File(appContext.filesDir, "attachments"), attachment.fileName).delete()
+            attachmentDao.delete(attachment)
+        }
+    }
+
+    class Factory(
+        private val dao: NoteDao,
+        private val folderDao: FolderDao,
+        private val attachmentDao: AttachmentDao,
+        private val appContext: Context
+    ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
-        override fun <T : ViewModel> create(modelClass: Class<T>): T = NotesViewModel(dao, folderDao) as T
+        override fun <T : ViewModel> create(modelClass: Class<T>): T =
+            NotesViewModel(dao, folderDao, attachmentDao, appContext) as T
     }
 }
 
@@ -138,9 +189,13 @@ fun BrudnopisApp(vm: NotesViewModel) {
                 showSettings -> SettingsScreen(dark, { enabled -> scope.launch { context.settingsDataStore.edit { it[DARK_MODE_KEY] = enabled } } }, { showSettings = false })
                 selected != null || creating -> {
                     val note = selected
+                    val attachments by vm.attachments(note?.id ?: 0L).collectAsState(initial = emptyList())
                     EditorScreen(
                         note = note,
                         folders = vm.folders.collectAsState().value,
+                        attachments = attachments,
+                        onAddAttachment = { uri -> note?.let { vm.addAttachment(it.id, uri) } },
+                        onDeleteAttachment = vm::deleteAttachment,
                         initialFolderId = note?.folderId ?: currentFolder?.takeIf { it > 0 },
                         onBack = { selected = null; creating = false },
                         onSave = { title, content, tags, folderId ->
@@ -377,8 +432,21 @@ fun NoteCard(note: Note, onClick: () -> Unit) {
 }
 
 @Composable
-fun EditorScreen(note: Note?, folders: List<Folder>, initialFolderId: Long?, onBack: () -> Unit,
-                 onSave: (String, String, String, Long?) -> Unit, onDelete: () -> Unit) {
+fun EditorScreen(
+    note: Note?,
+    folders: List<Folder>,
+    initialFolderId: Long?,
+    attachments: List<NoteAttachment>,
+    onAddAttachment: (Uri) -> Unit,
+    onDeleteAttachment: (NoteAttachment) -> Unit,
+    onBack: () -> Unit,
+    onSave: (String, String, String, Long?) -> Unit,
+    onDelete: () -> Unit
+) {
+    val context = LocalContext.current
+    val attachmentPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        uris.forEach(onAddAttachment)
+    }
     var title by remember(note?.id) { mutableStateOf(note?.title ?: "") }
     var content by remember(note?.id) { mutableStateOf(note?.content ?: "") }
     var tags by remember(note?.id) { mutableStateOf(note?.tags ?: "") }
@@ -453,6 +521,63 @@ fun EditorScreen(note: Note?, folders: List<Folder>, initialFolderId: Long?, onB
                     focusedBorderColor = MaterialTheme.colorScheme.primary
                 )
             )
+            Spacer(Modifier.height(11.dp))
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.weight(1f)) {
+                    Text("ZAŁĄCZNIKI", style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
+                    Text(
+                        if (note == null) "Zapisz notatkę, aby dodać pliki" else
+                            if (attachments.isEmpty()) "Zdjęcia i dokumenty PDF" else "${attachments.size} plik(i)",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                OutlinedButton(
+                    onClick = { attachmentPicker.launch(arrayOf("image/*", "application/pdf")) },
+                    enabled = note != null,
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(17.dp))
+                    Spacer(Modifier.width(5.dp))
+                    Text("Dodaj plik")
+                }
+            }
+            if (attachments.isNotEmpty()) {
+                LazyColumn(
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 112.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    items(attachments, key = { it.id }) { attachment ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth()
+                                .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(10.dp))
+                                .clickable {
+                                    val file = File(File(context.filesDir, "attachments"), attachment.fileName)
+                                    val contentUri = FileProvider.getUriForFile(
+                                        context, context.packageName + ".fileprovider", file
+                                    )
+                                    val intent = Intent(Intent.ACTION_VIEW).apply {
+                                        setDataAndType(contentUri, attachment.mimeType)
+                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                    }
+                                    runCatching { context.startActivity(intent) }
+                                }
+                                .padding(horizontal = 10.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(Icons.Default.FolderOpen, contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text(attachment.displayName, modifier = Modifier.weight(1f),
+                                maxLines = 1, style = MaterialTheme.typography.bodySmall)
+                            IconButton(onClick = { onDeleteAttachment(attachment) }, modifier = Modifier.size(30.dp)) {
+                                Icon(Icons.Default.Delete, contentDescription = "Usuń załącznik",
+                                    modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+                }
+            }
             Spacer(Modifier.height(11.dp))
             OutlinedTextField(
                 value = tags, onValueChange = { tags = it }, modifier = Modifier.fillMaxWidth(),
