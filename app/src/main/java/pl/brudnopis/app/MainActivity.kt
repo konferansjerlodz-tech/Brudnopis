@@ -12,8 +12,8 @@ import java.util.UUID
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -40,8 +40,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -467,92 +465,26 @@ fun HomeScreen(vm: NotesViewModel, onNew: () -> Unit, onOpen: (Note) -> Unit, on
 
 @Composable
 fun MoonlitHeader() {
-    val isDark = MaterialTheme.colorScheme.background == Color(0xFF090F25)
     Box(
         modifier = Modifier.fillMaxWidth().height(204.dp)
             .clip(RoundedCornerShape(26.dp)),
         contentAlignment = Alignment.BottomStart
     ) {
-        Canvas(Modifier.fillMaxSize()) {
-            val w = size.width
-            val h = size.height
-            drawRect(
-                brush = Brush.verticalGradient(
-                    if (isDark) listOf(Color(0xFF101A3A), Color(0xFF26365D), Color(0xFF182846))
-                    else listOf(Color(0xFFDCE4F5), Color(0xFFB9C9E2), Color(0xFF879DBD))
+        Image(
+            painter = androidx.compose.ui.res.painterResource(id = pl.brudnopis.app.R.drawable.moonlit_lake),
+            contentDescription = "Nocne jezioro otoczone lasem i mgłą",
+            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+            modifier = Modifier.fillMaxSize()
+        )
+        Box(
+            modifier = Modifier.fillMaxSize().background(
+                Brush.verticalGradient(
+                    0f to Color(0x16070D1C),
+                    0.48f to Color(0x22070D1C),
+                    1f to Color(0xCC070D1C)
                 )
             )
-            // Rozproszone gwiazdy na nocnym niebie.
-            val stars = listOf(
-                Offset(w*.10f,h*.14f), Offset(w*.22f,h*.22f), Offset(w*.39f,h*.11f),
-                Offset(w*.54f,h*.20f), Offset(w*.68f,h*.12f), Offset(w*.91f,h*.22f),
-                Offset(w*.15f,h*.38f), Offset(w*.47f,h*.34f)
-            )
-            stars.forEachIndexed { i, p ->
-                drawCircle(Color(0xBFE8E9FF), radius = if(i%3==0) 2.2.dp.toPx() else 1.2.dp.toPx(), center = p)
-            }
-            val moon = Offset(w*.77f,h*.31f)
-            drawCircle(
-                brush = Brush.radialGradient(
-                    listOf(Color(0x77D8D5FF), Color(0x22D8D5FF), Color.Transparent),
-                    center = moon, radius = h*.48f
-                ), radius = h*.48f, center = moon
-            )
-            drawCircle(
-                brush = Brush.linearGradient(listOf(Color(0xFFFFFCF1), Color(0xFFDADAF3))),
-                radius = h*.205f, center = moon
-            )
-            // Cienie kraterów.
-            drawCircle(Color(0xFFD0D1E8), h*.033f, Offset(moon.x-h*.055f,moon.y-h*.035f))
-            drawCircle(Color(0xFFD0D1E8), h*.022f, Offset(moon.x+h*.065f,moon.y+h*.055f))
-            drawCircle(Color(0xFFD0D1E8), h*.014f, Offset(moon.x-h*.015f,moon.y+h*.095f))
-
-            // Dalekie pasma gór.
-            val far = androidx.compose.ui.graphics.Path().apply {
-                moveTo(0f,h*.72f); lineTo(w*.16f,h*.49f); lineTo(w*.28f,h*.63f)
-                lineTo(w*.45f,h*.43f); lineTo(w*.62f,h*.67f); lineTo(w*.78f,h*.50f)
-                lineTo(w,h*.69f); lineTo(w,h); lineTo(0f,h); close()
-            }
-            drawPath(far, Color(0xFF34466D))
-            val near = androidx.compose.ui.graphics.Path().apply {
-                moveTo(0f,h*.78f); lineTo(w*.18f,h*.64f); lineTo(w*.32f,h*.76f)
-                lineTo(w*.53f,h*.61f); lineTo(w*.72f,h*.77f); lineTo(w*.89f,h*.62f)
-                lineTo(w,h*.72f); lineTo(w,h); lineTo(0f,h); close()
-            }
-            drawPath(near, Color(0xFF182844))
-            // Mgła nad doliną – miękkie, półprzezroczyste warstwy.
-            for (i in 0..4) {
-                val y = h*(.69f+i*.055f)
-                drawOval(
-                    brush = Brush.horizontalGradient(
-                        listOf(Color.Transparent, Color(0x447F9BC8), Color(0x669CB2D5), Color.Transparent)
-                    ),
-                    topLeft = Offset(-w*.08f,y),
-                    size = androidx.compose.ui.geometry.Size(w*1.18f,h*.10f)
-                )
-            }
-            // Ciemny pierwszy plan i zarys sosen.
-            val forest = androidx.compose.ui.graphics.Path().apply {
-                moveTo(0f,h*.77f)
-                for (i in 0..18) {
-                    val x = w*i/18f
-                    val base = h*(.86f + ((i%3)*.018f))
-                    lineTo(x,base)
-                    lineTo(x-w*.018f,base-h*.11f)
-                    lineTo(x,base-h*.075f)
-                    lineTo(x+w*.018f,base-h*.11f)
-                    lineTo(x,base)
-                }
-                lineTo(w,h); lineTo(0f,h); close()
-            }
-            drawPath(forest, Color(0xFF101B32))
-            drawRect(
-                brush = Brush.verticalGradient(
-                    listOf(Color.Transparent, Color(0xAA0A142A)),
-                    startY = h*.70f, endY = h
-                )
-            )
-        }
+        )
         Column(Modifier.padding(start = 20.dp, end = 118.dp, bottom = 22.dp)) {
             Text(
                 "Spisz to,",
@@ -570,7 +502,7 @@ fun MoonlitHeader() {
             Text(
                 "Twoje myśli. Twoje miejsce.",
                 style = MaterialTheme.typography.bodySmall,
-                color = Color(0xFFD5DDF3)
+                color = Color(0xFFE3E8F4)
             )
         }
     }
