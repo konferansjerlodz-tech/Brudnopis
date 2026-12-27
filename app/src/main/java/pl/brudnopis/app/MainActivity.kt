@@ -722,7 +722,7 @@ fun FoldersScreen(vm: NotesViewModel, onBack: () -> Unit, onOpenFolder: (Long?) 
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             item {
-                FolderRow("Wszystkie", polishCount(notes.size), Lilac) { onOpenFolder(null) }
+                FolderRow("Wszystkie", polishCount(notes.size), Lilac, onClick = { onOpenFolder(null) })
             }
             items(folders, key = { it.id }) { folder ->
                 FolderRow(
@@ -851,9 +851,9 @@ fun SearchScreen(
         ) {
             if (filter == "foldery") {
                 items(folders.filter { query.isBlank() || it.name.contains(query, true) }) { folder ->
-                    FolderRow(folder.name, "Folder", FolderColors[(folder.id % FolderColors.size).toInt()]) {
+                    FolderRow(folder.name, "Folder", FolderColors[(folder.id % FolderColors.size).toInt()], onClick = {
                         vm.selectFolder(folder.id); onBack()
-                    }
+                    })
                 }
             } else {
                 items(notes, key = { it.id }) { note ->
