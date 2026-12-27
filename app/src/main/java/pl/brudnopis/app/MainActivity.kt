@@ -184,7 +184,7 @@ fun BrudnopisApp(vm: NotesViewModel) {
             surfaceVariant = Color(0xFF222B49),
             onSurface = Color(0xFFF4F2FF),
             onSurfaceVariant = Color(0xFFB5BEDB),
-            background = Color(0xFF090F25)
+            background = Color.Transparent
         ) else lightColorScheme(
             primary = Color(0xFF55518B),
             onPrimary = Color.White,
@@ -198,8 +198,22 @@ fun BrudnopisApp(vm: NotesViewModel) {
             background = Color(0xFFF2F2F9)
         )
     ) {
-        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-            when {
+        Box(Modifier.fillMaxSize()) {
+            Image(
+                painter = androidx.compose.ui.res.painterResource(id = pl.brudnopis.app.R.drawable.moonlit_lake),
+                contentDescription = null,
+                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+            Box(Modifier.fillMaxSize().background(
+                Brush.verticalGradient(
+                    0f to Color(0x6606101B),
+                    0.42f to Color(0x9906101B),
+                    1f to Color(0xE606101B)
+                )
+            ))
+            Surface(Modifier.fillMaxSize(), color = Color.Transparent) {
+                when {
                 showSettings -> SettingsScreen(dark, { enabled -> scope.launch { context.settingsDataStore.edit { it[DARK_MODE_KEY] = enabled } } }, { showSettings = false })
                 selected != null || creating -> {
                     val note = selected
@@ -231,6 +245,7 @@ fun BrudnopisApp(vm: NotesViewModel) {
                     onToggleFavorite = ::toggleFavorite
                 )
             }
+            }
         }
     }
 }
@@ -251,7 +266,7 @@ fun HomeScreen(vm: NotesViewModel, onNew: () -> Unit, onOpen: (Note) -> Unit, on
     val showingFolders = selectedTab == "foldery" || showFolders
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = Color.Transparent,
         topBar = {
             TopAppBarCompatHome(
                 title = "Brudnopis",
@@ -260,8 +275,8 @@ fun HomeScreen(vm: NotesViewModel, onNew: () -> Unit, onOpen: (Note) -> Unit, on
         },
         bottomBar = {
             NavigationBar(
-                containerColor = MaterialTheme.colorScheme.surface,
-                tonalElevation = 3.dp
+                containerColor = Color(0xD9101B2A),
+                tonalElevation = 0.dp
             ) {
                 NavigationBarItem(selected = showingFavorites, onClick = { onTabChange("ulubione"); showFolders = false }, icon = { Icon(Icons.Default.Star, contentDescription = null) }, label = { Text("Ulubione") })
                 NavigationBarItem(selected = selectedTab == "notatki", onClick = { onTabChange("notatki"); showFolders = false }, icon = { Icon(Icons.Default.Edit, contentDescription = null) }, label = { Text("Notatki") })
@@ -465,52 +480,27 @@ fun HomeScreen(vm: NotesViewModel, onNew: () -> Unit, onOpen: (Note) -> Unit, on
 
 @Composable
 fun MoonlitHeader() {
-    Box(
-        modifier = Modifier.fillMaxWidth().height(204.dp)
-            .clip(RoundedCornerShape(26.dp)),
-        contentAlignment = Alignment.BottomStart
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(start = 4.dp, top = 8.dp, bottom = 12.dp)
     ) {
-        Image(
-            painter = androidx.compose.ui.res.painterResource(id = pl.brudnopis.app.R.drawable.moonlit_lake),
-            contentDescription = "Nocne jezioro otoczone lasem i mgłą",
-            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-            modifier = Modifier.fillMaxSize()
+        Text(
+            "Spisz to, co ważne…",
+            style = MaterialTheme.typography.headlineMedium,
+            fontWeight = FontWeight.Bold,
+            color = Color(0xFFF5F2FF)
         )
-        Box(
-            modifier = Modifier.fillMaxSize().background(
-                Brush.verticalGradient(
-                    0f to Color(0x16070D1C),
-                    0.48f to Color(0x22070D1C),
-                    1f to Color(0xCC070D1C)
-                )
-            )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            "Twoje myśli. Twoje miejsce.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = Color(0xFFD5DDF3)
         )
-        Column(Modifier.padding(start = 20.dp, end = 118.dp, bottom = 22.dp)) {
-            Text(
-                "Spisz to,",
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
-                color = Color(0xFFF5F2FF)
-            )
-            Text(
-                "co ważne…",
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
-                color = Color(0xFFF5F2FF)
-            )
-            Spacer(Modifier.height(5.dp))
-            Text(
-                "Twoje myśli. Twoje miejsce.",
-                style = MaterialTheme.typography.bodySmall,
-                color = Color(0xFFE3E8F4)
-            )
-        }
     }
 }
 
 @Composable
 fun TopAppBarCompatHome(title: String, onSettings: () -> Unit) {
-    Surface(color = MaterialTheme.colorScheme.background) {
+    Surface(color = Color.Transparent) {
         Row(
             Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 20.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -637,7 +627,7 @@ fun EditorScreen(
             TopAppBarCompat(if (note == null) "Nowa notatka" else "Edytuj notatkę", onBack, if (note != null) onDelete else null)
         },
         bottomBar = {
-            Surface(color = MaterialTheme.colorScheme.background, shadowElevation = 5.dp) {
+            Surface(color = Color(0xD9101B2A), shadowElevation = 0.dp) {
                 Button(
                     onClick = { onSave(title, content, tags, folderId) },
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp).height(52.dp),
