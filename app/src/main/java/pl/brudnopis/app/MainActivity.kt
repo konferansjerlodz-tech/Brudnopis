@@ -339,26 +339,31 @@ fun HomeScreen(vm: NotesViewModel, onNew: () -> Unit, onOpen: (Note) -> Unit, on
                         }
                     }
                 } else {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        folders.take(2).forEach { folder ->
-                            Surface(
-                                color = if (selectedFolder == folder.id) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
-                                shape = RoundedCornerShape(16.dp),
-                                modifier = Modifier.weight(1f).clickable { vm.selectFolder(folder.id) }
-                            ) {
-                                Row(Modifier.padding(horizontal = 12.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Default.Folder, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(19.dp))
-                                    Spacer(Modifier.width(8.dp))
-                                    Text(folder.name, maxLines = 1, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                    val folderAccents = listOf(Color(0xFF399BFF), Color(0xFF9B63F6), Color(0xFF62C95B), Color(0xFFFFA33B), Color(0xFF28B8D0), Color(0xFFEC5C9B))
+                    folders.take(6).chunked(2).forEachIndexed { rowIndex, pair ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                            pair.forEachIndexed { columnIndex, folder ->
+                                val accent = folderAccents[(rowIndex * 2 + columnIndex) % folderAccents.size]
+                                Surface(
+                                    color = if (selectedFolder == folder.id) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
+                                    shape = RoundedCornerShape(16.dp),
+                                    modifier = Modifier.weight(1f).clickable { vm.selectFolder(folder.id) }
+                                ) {
+                                    Row(Modifier.padding(horizontal = 11.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Surface(color = accent.copy(alpha = 0.20f), shape = RoundedCornerShape(9.dp), modifier = Modifier.size(30.dp)) {
+                                            Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.Folder, contentDescription = null, tint = accent, modifier = Modifier.size(20.dp)) }
+                                        }
+                                        Spacer(Modifier.width(8.dp))
+                                        Text(folder.name, maxLines = 1, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                                    }
                                 }
                             }
+                            if (pair.size == 1) Spacer(Modifier.weight(1f))
                         }
+                        Spacer(Modifier.height(7.dp))
                     }
-                    if (folders.size > 2) {
-                        Spacer(Modifier.height(8.dp))
-                        TextButton(onClick = { showFolders = true }, contentPadding = PaddingValues(0.dp)) {
-                            Text("Zobacz wszystkie foldery")
-                        }
+                    if (folders.size > 6) {
+                        TextButton(onClick = { showFolders = true }, contentPadding = PaddingValues(0.dp)) { Text("Zobacz wszystkie foldery") }
                     }
                 }
                 Spacer(Modifier.height(22.dp))
@@ -580,7 +585,7 @@ fun TopAppBarCompatHome(title: String, onSettings: () -> Unit) {
         ) {
             Surface(color = MaterialTheme.colorScheme.primary, shape = RoundedCornerShape(12.dp), modifier = Modifier.size(36.dp)) {
                 Box(contentAlignment = Alignment.Center) {
-                    Text("B", color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.titleMedium)
+                    Text("☾", color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
                 }
             }
             Spacer(Modifier.width(10.dp))
@@ -641,7 +646,7 @@ fun NoteCard(note: Note, isFavorite: Boolean, onToggleFavorite: () -> Unit, onCl
         onClick = onClick, modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(19.dp),
         elevation = CardDefaults.elevatedCardElevation(defaultElevation = 0.dp),
-        colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surface)
+        colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f))
     ) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 15.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
