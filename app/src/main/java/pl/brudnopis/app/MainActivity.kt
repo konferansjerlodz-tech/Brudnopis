@@ -158,6 +158,33 @@ private val FolderAccents = listOf(
     Color(0xFFEC5C9B)
 )
 
+
+@Composable
+fun MoonlitBackdrop(modifier: Modifier = Modifier, dim: Float = 0.45f) {
+    val context = LocalContext.current
+    val bmp = remember {
+        runCatching {
+            BitmapFactory.decodeResource(context.resources, R.drawable.moonlit_lake)?.asImageBitmap()
+        }.getOrNull()
+    }
+    Box(modifier.fillMaxSize()) {
+        if (bmp != null) {
+            Image(bitmap = bmp, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        } else {
+            Box(Modifier.fillMaxSize().background(Color(0xFF0B1428)))
+        }
+        Box(
+            Modifier.fillMaxSize().background(
+                Brush.verticalGradient(
+                    0f to Color(0xBB0A1228),
+                    0.4f to Color(0x770B1834),
+                    1f to Color(0xF2080E1C)
+                )
+            )
+        )
+    }
+}
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -340,23 +367,11 @@ fun BrudnopisApp(vm: NotesViewModel) {
         }
     ) {
         Box(Modifier.fillMaxSize()) {
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .background(
-                        if (dark) {
-                            Brush.verticalGradient(
-                                0f to NightBgTop,
-                                0.48f to NightBgMid,
-                                1f to NightBgBottom
-                            )
-                        } else {
-                            Brush.verticalGradient(
-                                listOf(Color(0xFFF2F2F9), Color(0xFFE8EAF4))
-                            )
-                        }
-                    )
-            )
+            if (dark) {
+                MoonlitBackdrop(dim = 0.35f)
+            } else {
+                Box(Modifier.fillMaxSize().background(Color(0xFFF0F1F7)))
+            }
             Surface(Modifier.fillMaxSize(), color = Color.Transparent) {
                 when {
                     showSettings -> SettingsScreen(
@@ -488,12 +503,22 @@ fun HomeScreen(
             }
         }
     ) { padding ->
+        Box(
+            Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .padding(horizontal = 10.dp)
+        ) {
+            Surface(
+                color = Color(0xCC121C38),
+                shape = RoundedCornerShape(28.dp),
+                modifier = Modifier.fillMaxSize()
+            ) {
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding)
-                .padding(horizontal = 18.dp),
-            contentPadding = PaddingValues(bottom = 88.dp)
+                .padding(horizontal = 16.dp),
+            contentPadding = PaddingValues(top = 8.dp, bottom = 96.dp)
         ) {
             if (!showingFavorites) {
                 item {
@@ -578,6 +603,8 @@ fun HomeScreen(
                 }
             }
         }
+            } // Surface glass
+        } // Box
     }
 }
 
@@ -1572,7 +1599,7 @@ fun SettingsScreen(dark: Boolean, onDarkChange: (Boolean) -> Unit, onBack: () ->
             SettingsRow(
                 icon = Icons.Default.Info,
                 title = "Informacje",
-                subtitle = "Brudnopis v0.9.1"
+                subtitle = "Brudnopis v0.9.3-glass"
             )
             Spacer(Modifier.height(24.dp))
         }
