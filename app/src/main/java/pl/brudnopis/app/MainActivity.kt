@@ -152,8 +152,8 @@ private val Gold = Color(0xFFFFC15A)
 private val Mist = Color(0xFF9AA6C4)
 private val White = Color(0xFFF5F3FF)
 private val FolderColors = listOf(
-    Color(0xFF3ECFBE), Color(0xFF7B6CFF), Color(0xFFC06BFF),
-    Color(0xFFFFA94D), Color(0xFF4DA3FF), Color(0xFFFF6BA8)
+    Color(0xFFFF647C), Color(0xFF54C7C0), Color(0xFFB18AF5),
+    Color(0xFFFFB45E), Color(0xFF6CA9F7), Color(0xFFFF86B7)
 )
 
 class MainActivity : ComponentActivity() {
@@ -431,26 +431,24 @@ fun HomeScreen(
         containerColor = Color.Transparent,
         topBar = {
             Row(
-                Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 4.dp),
+                Modifier.fillMaxWidth().statusBarsPadding().padding(start = 16.dp, end = 8.dp, top = 5.dp, bottom = 5.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(onClick = onAllFolders) {
-                    Icon(Icons.Default.Menu, contentDescription = "Foldery", tint = White)
+                Column(Modifier.weight(1f)) {
+                    Text("Brudnopis", color = White, fontWeight = FontWeight.Bold, fontSize = 23.sp)
+                    Text("Twoje myśli, Twoje miejsce.", color = Mist, fontSize = 12.sp)
                 }
-                Icon(Icons.Default.Edit, null, tint = Lilac, modifier = Modifier.size(20.dp))
-                Spacer(Modifier.width(8.dp))
-                Text("Brudnopis", color = White, fontWeight = FontWeight.SemiBold, fontSize = 20.sp, modifier = Modifier.weight(1f))
                 IconButton(onClick = onSearch) {
-                    Icon(Icons.Default.Search, contentDescription = "Szukaj", tint = Mist)
+                    Icon(Icons.Default.Search, contentDescription = "Szukaj", tint = White)
                 }
                 IconButton(onClick = onSettings) {
-                    Icon(Icons.Default.MoreVert, contentDescription = "Więcej", tint = Mist)
+                    Icon(Icons.Default.Settings, contentDescription = "Ustawienia", tint = White)
                 }
             }
         },
         bottomBar = {
             NavigationBar(
-                containerColor = Color(0xFF0E162C),
+                containerColor = Color(0xE610182D),
                 tonalElevation = 0.dp,
                 modifier = Modifier.navigationBarsPadding()
             ) {
@@ -463,22 +461,19 @@ fun HomeScreen(
                     selected = selectedTab == "notatki",
                     onClick = { onTabChange("notatki") },
                     icon = { Icon(Icons.Default.Home, null) },
-                    label = { Text("Notatki") },
-                    colors = colors
+                    label = { Text("Notatki") }, colors = colors
                 )
                 NavigationBarItem(
                     selected = selectedTab == "ulubione",
                     onClick = { onTabChange("ulubione") },
                     icon = { Icon(Icons.Default.Star, null) },
-                    label = { Text("Ulubione") },
-                    colors = colors
+                    label = { Text("Ulubione") }, colors = colors
                 )
                 NavigationBarItem(
                     selected = selectedTab == "ustawienia",
                     onClick = { onTabChange("ustawienia"); onSettings() },
                     icon = { Icon(Icons.Default.Settings, null) },
-                    label = { Text("Ustawienia") },
-                    colors = colors
+                    label = { Text("Ustawienia") }, colors = colors
                 )
             }
         },
@@ -488,27 +483,30 @@ fun HomeScreen(
                 containerColor = Lilac,
                 contentColor = Color(0xFF16122A),
                 shape = CircleShape
-            ) {
-                Icon(Icons.Default.Add, contentDescription = "Nowa notatka")
-            }
+            ) { Icon(Icons.Default.Add, contentDescription = "Nowa notatka") }
         }
     ) { padding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp),
-            contentPadding = PaddingValues(top = 4.dp, bottom = 96.dp)
+            contentPadding = PaddingValues(top = 8.dp, bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             if (!showingFavorites) {
+                item { HeroBanner(onNew = onNew) }
                 item {
-                    HeroBanner()
-                    Spacer(Modifier.height(20.dp))
-                    SectionRow("Foldery", "Zobacz wszystkie", onAllFolders)
-                    Spacer(Modifier.height(12.dp))
+                    SectionRow("Twoje foldery", "Wszystkie", onAllFolders)
+                    Spacer(Modifier.height(2.dp))
                     if (folders.isEmpty()) {
-                        HintCard("Utwórz pierwszy folder", Icons.Default.Folder, onAllFolders)
+                        EmptyHomeCard(
+                            title = "Stwórz miejsce na swoje myśli",
+                            subtitle = "Utwórz pierwszy folder i uporządkuj notatki.",
+                            action = "Utwórz folder",
+                            onClick = onAllFolders
+                        )
                     } else {
                         folders.take(4).chunked(2).forEachIndexed { row, pair ->
                             Row(
-                                Modifier.fillMaxWidth().padding(bottom = 10.dp),
+                                Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 pair.forEachIndexed { col, folder ->
@@ -527,29 +525,28 @@ fun HomeScreen(
                             }
                         }
                     }
-                    Spacer(Modifier.height(18.dp))
+                }
+                item {
                     SectionRow(
                         if (selectedFolder == null) "Ostatnie notatki" else "Notatki w folderze",
                         if (selectedFolder != null) "Wszystkie" else null
                     ) { vm.selectFolder(null) }
-                    Spacer(Modifier.height(12.dp))
                 }
             } else {
                 item {
-                    Spacer(Modifier.height(8.dp))
                     Text("Ulubione", color = White, fontWeight = FontWeight.Bold, fontSize = 24.sp)
-                    Text("Notatki, do których chcesz szybko wracać", color = Mist, fontSize = 14.sp)
-                    Spacer(Modifier.height(16.dp))
+                    Text("Notatki, do których chcesz wracać.", color = Mist, fontSize = 14.sp)
                 }
             }
 
             if (visibleNotes.isEmpty()) {
                 item {
-                    HintCard(
-                        if (showingFavorites) "Brak ulubionych — dodaj gwiazdkę przy notatce"
-                        else "Dotknij + i zapisz pierwszą myśl",
-                        Icons.Default.Edit,
-                        onNew
+                    EmptyHomeCard(
+                        title = if (showingFavorites) "Tu będzie Twoja kolekcja" else "Zacznij od jednej myśli",
+                        subtitle = if (showingFavorites) "Oznacz gwiazdką notatki, które są dla Ciebie ważne."
+                                   else "Nie musisz mieć gotowego planu. Po prostu zapisz to, co masz na myśli.",
+                        action = if (showingFavorites) null else "Zapisz pierwszą myśl",
+                        onClick = if (showingFavorites) ({}) else onNew
                     )
                 }
             } else {
@@ -560,7 +557,6 @@ fun HomeScreen(
                         onClick = { onOpen(note) },
                         onToggleFavorite = { onToggleFavorite(note.id) }
                     )
-                    Spacer(Modifier.height(10.dp))
                 }
             }
         }
@@ -568,41 +564,64 @@ fun HomeScreen(
 }
 
 @Composable
-private fun HeroBanner() {
-    val context = LocalContext.current
-    // Wycinamy wyłącznie fotografię z obszaru ekranu głównego planszy.
-    // Nie wolno wyświetlać całego arkusza sześciu makiet jako grafiki w aplikacji.
-    val bmp = remember {
-        runCatching {
-            BitmapFactory.decodeResource(context.resources, R.drawable.moonlit_lake)?.let { source ->
-                Bitmap.createBitmap(source, 75, 96, 335, 245).asImageBitmap().also { source.recycle() }
-            }
-        }.getOrNull()
-    }
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .height(220.dp)
-            .clip(RoundedCornerShape(22.dp))
+private fun HeroBanner(onNew: () -> Unit) {
+    Surface(
+        color = Color(0xD91B2944),
+        shape = RoundedCornerShape(24.dp),
+        modifier = Modifier.fillMaxWidth().border(
+            1.dp, Color.White.copy(alpha = 0.13f), RoundedCornerShape(24.dp)
+        )
     ) {
-        if (bmp != null) {
-            Image(bmp, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-        } else {
-            Box(Modifier.fillMaxSize().background(Color(0xFF1A2A4A)))
+        Column(Modifier.padding(17.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text("Zapisz to, co masz na myśli.", color = White, fontSize = 21.sp, lineHeight = 26.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Myśli nie muszą czekać do rana.", color = Color(0xFFD0D5E7), fontSize = 13.sp)
+                }
+                Box(
+                    Modifier.size(82.dp).clip(RoundedCornerShape(22.dp))
+                        .background(Color(0x332D3D5C)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("🐺", fontSize = 48.sp)
+                }
+            }
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp))
+                    .background(Lilac).clickable(onClick = onNew)
+                    .padding(horizontal = 15.dp, vertical = 13.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center
+            ) {
+                Icon(Icons.Default.Add, null, tint = Color(0xFF17142A), modifier = Modifier.size(19.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Zapisz nową myśl", color = Color(0xFF17142A), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+            }
         }
-        Box(
-            Modifier.fillMaxSize().background(
-                Brush.horizontalGradient(listOf(Color(0xCC0A1228), Color(0x550A1228), Color(0x220A1228)))
-            )
+    }
+}
+
+@Composable
+private fun EmptyHomeCard(
+    title: String,
+    subtitle: String,
+    action: String?,
+    onClick: () -> Unit
+) {
+    Surface(
+        color = Color(0xC91B2944),
+        shape = RoundedCornerShape(18.dp),
+        modifier = Modifier.fillMaxWidth().border(
+            1.dp, Color.White.copy(alpha = 0.09f), RoundedCornerShape(18.dp)
         )
-        Box(
-            Modifier.fillMaxSize().background(
-                Brush.verticalGradient(listOf(Color.Transparent, Color(0x99080E1C)))
-            )
-        )
-        Column(Modifier.align(Alignment.CenterStart).padding(start = 20.dp, end = 16.dp)) {
-            Text("Spisz to,", color = Color.White, fontStyle = FontStyle.Italic, fontWeight = FontWeight.Light, fontSize = 28.sp)
-            Text("co ważne…", color = Color.White, fontStyle = FontStyle.Italic, fontWeight = FontWeight.Light, fontSize = 28.sp)
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Text(title, color = White, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+            Text(subtitle, color = Mist, fontSize = 13.sp, lineHeight = 19.sp)
+            if (action != null) {
+                Text(action, color = Lilac, fontWeight = FontWeight.SemiBold, fontSize = 13.sp,
+                    modifier = Modifier.clickable(onClick = onClick).padding(top = 3.dp))
+            }
         }
     }
 }
@@ -625,22 +644,26 @@ private fun FolderChip(
     name: String, count: Int, accent: Color, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier
 ) {
     Surface(
-        color = if (selected) CardElevated else Card,
-        shape = RoundedCornerShape(16.dp),
+        color = if (selected) Color(0xE62B3856) else Color(0xD91B2944),
+        shape = RoundedCornerShape(19.dp),
         modifier = modifier
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(19.dp))
             .clickable(onClick = onClick)
-            .then(if (selected) Modifier.border(1.dp, Lilac.copy(alpha = 0.5f), RoundedCornerShape(16.dp)) else Modifier)
+            .then(if (selected) Modifier.border(1.dp, accent.copy(alpha = 0.8f), RoundedCornerShape(19.dp)) else Modifier)
     ) {
-        Row(Modifier.padding(horizontal = 12.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Surface(color = accent.copy(alpha = 0.2f), shape = RoundedCornerShape(10.dp), modifier = Modifier.size(32.dp)) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(Icons.Default.Folder, null, tint = accent, modifier = Modifier.size(16.dp))
+        Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).background(accent.copy(alpha = 0.19f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Default.Folder, null, tint = accent, modifier = Modifier.size(23.dp))
                 }
+                Spacer(Modifier.weight(1f))
+                Text(count.toString(), color = Mist, fontSize = 12.sp)
             }
-            Spacer(Modifier.width(8.dp))
-            Text(name, color = White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            Text(count.toString(), color = Mist, fontSize = 12.sp)
+            Text(name, color = White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
