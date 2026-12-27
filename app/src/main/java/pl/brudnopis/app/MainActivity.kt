@@ -2,6 +2,7 @@ package pl.brudnopis.app
 
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Bundle
@@ -293,14 +294,44 @@ fun BrudnopisApp(vm: NotesViewModel) {
             onSurfaceVariant = Color(0xFF6D7088), background = Color(0xFFF2F2F9)
         )
     ) {
-        Box(
-            Modifier
-                .fillMaxSize()
-                .background(
-                    if (dark) Brush.verticalGradient(listOf(BgTop, BgMid, BgBottom))
-                    else Brush.verticalGradient(listOf(Color(0xFFF2F2F9), Color(0xFFE8EAF4)))
+        val nightLandscape = remember(context) {
+            runCatching {
+                val source = BitmapFactory.decodeResource(context.resources, R.drawable.moonlit_lake)
+                if (source != null) {
+                    Bitmap.createBitmap(source, 802, 422, 306, 336).asImageBitmap().also { source.recycle() }
+                } else null
+            }.getOrNull()
+        }
+        Box(Modifier.fillMaxSize()) {
+            if (dark && nightLandscape != null) {
+                Image(
+                    bitmap = nightLandscape,
+                    contentDescription = "Nocny krajobraz z księżycem, lasem, jeziorem i pomostem",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
                 )
-        ) {
+                Box(
+                    Modifier.fillMaxSize().background(
+                        Brush.verticalGradient(
+                            listOf(
+                                Color(0x99060D1C),
+                                Color(0x66081222),
+                                Color(0xAA050B18)
+                            )
+                        )
+                    )
+                )
+                Box(
+                    Modifier.fillMaxSize().background(Color(0x33081328))
+                )
+            } else {
+                Box(
+                    Modifier.fillMaxSize().background(
+                        if (dark) Brush.verticalGradient(listOf(BgTop, BgMid, BgBottom))
+                        else Brush.verticalGradient(listOf(Color(0xFFF2F2F9), Color(0xFFE8EAF4)))
+                    )
+                )
+            }
             when {
                 showSettings -> SettingsScreen(
                     dark = dark,
