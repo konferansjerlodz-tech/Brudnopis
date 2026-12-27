@@ -27,6 +27,13 @@ import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.StarBorder
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.PictureAsPdf
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.Brush
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -57,6 +64,7 @@ import java.util.Locale
 
 private val Context.settingsDataStore by preferencesDataStore(name = "brudnopis_settings")
 private val DARK_MODE_KEY = booleanPreferencesKey("dark_mode")
+private val FAVORITE_IDS_KEY = androidx.datastore.preferences.core.stringSetPreferencesKey("favorite_note_ids")
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -162,7 +170,10 @@ fun BrudnopisApp(vm: NotesViewModel) {
     var selected by remember { mutableStateOf<Note?>(null) }
     var creating by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
+    var selectedTab by remember { mutableStateOf("notatki") }
+    val favoriteIds by remember(context) { context.settingsDataStore.data.map { it[FAVORITE_IDS_KEY] ?: emptySet() } }.collectAsState(initial = emptySet())
     val currentFolder by vm.selectedFolderId.collectAsState()
+    fun toggleFavorite(noteId: Long) { scope.launch { context.settingsDataStore.edit { prefs -> val next = (prefs[FAVORITE_IDS_KEY] ?: emptySet()).toMutableSet(); val key = noteId.toString(); if (!next.add(key)) next.remove(key); prefs[FAVORITE_IDS_KEY] = next } } }
 
     MaterialTheme(
         colorScheme = if (dark) darkColorScheme(
@@ -215,7 +226,11 @@ fun BrudnopisApp(vm: NotesViewModel) {
                     vm = vm,
                     onNew = { selected = null; creating = true },
                     onOpen = { selected = it },
-                    onSettings = { showSettings = true }
+                    onSettings = { showSettings = true },
+                    selectedTab = selectedTab,
+                    onTabChange = { selectedTab = it },
+                    favoriteIds = favoriteIds,
+                    onToggleFavorite = ::toggleFavorite
                 )
             }
         }
@@ -224,7 +239,7 @@ fun BrudnopisApp(vm: NotesViewModel) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HomeScreen(vm: NotesViewModel, onNew: () -> Unit, onOpen: (Note) -> Unit, onSettings: () -> Unit) {
+fun HomeScreen(vm: NotesViewModel, onNew: () -> Unit, onOpen: (Note) -> Unit, onSettings: () -> Unit, selectedTab: String, onTabChange: (String) -> Unit, favoriteIds: Set<String>, onToggleFavorite: (Long) -> Unit) {
     val notes by vm.notes.collectAsState()
     val folders by vm.folders.collectAsState()
     val query by vm.searchText.collectAsState()
@@ -233,6 +248,9 @@ fun HomeScreen(vm: NotesViewModel, onNew: () -> Unit, onOpen: (Note) -> Unit, on
     var folderName by remember { mutableStateOf("") }
     var folderToDelete by remember { mutableStateOf<Folder?>(null) }
     var showFolders by remember { mutableStateOf(false) }
+    val favoriteNotes = notes.filter { favoriteIds.contains(it.id.toString()) }
+    val showingFavorites = selectedTab == "ulubione"
+    val showingFolders = selectedTab == "foldery" || showFolders
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -247,24 +265,10 @@ fun HomeScreen(vm: NotesViewModel, onNew: () -> Unit, onOpen: (Note) -> Unit, on
                 containerColor = MaterialTheme.colorScheme.surface,
                 tonalElevation = 3.dp
             ) {
-                NavigationBarItem(
-                    selected = !showFolders,
-                    onClick = { showFolders = false },
-                    icon = { Icon(Icons.Default.FolderOpen, contentDescription = null) },
-                    label = { Text("Notatki") }
-                )
-                NavigationBarItem(
-                    selected = showFolders,
-                    onClick = { showFolders = true },
-                    icon = { Icon(Icons.Default.Folder, contentDescription = null) },
-                    label = { Text("Foldery") }
-                )
-                NavigationBarItem(
-                    selected = false,
-                    onClick = onSettings,
-                    icon = { Icon(Icons.Default.Settings, contentDescription = null) },
-                    label = { Text("Ustawienia") }
-                )
+                NavigationBarItem(selected = showingFavorites, onClick = { onTabChange("ulubione"); showFolders = false }, icon = { Icon(Icons.Default.Star, contentDescription = null) }, label = { Text("Ulubione") })
+                NavigationBarItem(selected = selectedTab == "notatki", onClick = { onTabChange("notatki"); showFolders = false }, icon = { Icon(Icons.Default.Edit, contentDescription = null) }, label = { Text("Notatki") })
+                NavigationBarItem(selected = showingFolders, onClick = { onTabChange("foldery"); showFolders = true }, icon = { Icon(Icons.Default.Folder, contentDescription = null) }, label = { Text("Foldery") })
+                NavigationBarItem(selected = selectedTab == "ustawienia", onClick = onSettings, icon = { Icon(Icons.Default.Settings, contentDescription = null) }, label = { Text("Ustawienia") })
             }
         },
         floatingActionButton = {
