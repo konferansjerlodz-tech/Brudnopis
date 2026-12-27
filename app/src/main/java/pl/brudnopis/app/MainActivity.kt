@@ -285,9 +285,13 @@ fun HomeScreen(vm: NotesViewModel, onNew: () -> Unit, onOpen: (Note) -> Unit, on
                 .padding(horizontal = 20.dp)
         ) {
             Spacer(Modifier.height(18.dp))
-            if (!showFolders) {
+            if (!showingFolders && !showingFavorites) {
                 MoonlitHeader()
-                Spacer(Modifier.height(18.dp))
+                Spacer(Modifier.height(14.dp))
+            } else if (showingFavorites) {
+                Text("Ulubione", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                Text("Notatki, do których chcesz szybko wracać", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(16.dp))
             } else {
                 Text(
                     "Twoja przestrzeń",
@@ -303,7 +307,7 @@ fun HomeScreen(vm: NotesViewModel, onNew: () -> Unit, onOpen: (Note) -> Unit, on
                 Spacer(Modifier.height(18.dp))
             }
 
-            if (!showFolders) {
+            if (!showingFolders && !showingFavorites) {
                 OutlinedTextField(
                     value = query,
                     onValueChange = vm::search,
@@ -388,7 +392,20 @@ fun HomeScreen(vm: NotesViewModel, onNew: () -> Unit, onOpen: (Note) -> Unit, on
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                         contentPadding = PaddingValues(bottom = 20.dp)
                     ) {
-                        items(notes, key = { it.id }) { note -> NoteCard(note, onClick = { onOpen(note) }) }
+                        items(notes, key = { it.id }) { note -> NoteCard(note, favoriteIds.contains(note.id.toString()), { onToggleFavorite(note.id) }, onClick = { onOpen(note) }) }
+                    }
+                }
+            } else if (showingFavorites) {
+                if (favoriteNotes.isEmpty()) {
+                    Column(Modifier.fillMaxWidth().padding(top = 42.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Icon(Icons.Default.StarBorder, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(44.dp))
+                        Spacer(Modifier.height(12.dp))
+                        Text("Tu pojawią się ulubione", fontWeight = FontWeight.Bold)
+                        Text("Oznacz gwiazdką ważną notatkę.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                } else {
+                    LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 20.dp)) {
+                        items(favoriteNotes, key = { it.id }) { note -> NoteCard(note, true, { onToggleFavorite(note.id) }, onClick = { onOpen(note) }) }
                     }
                 }
             } else {
@@ -619,7 +636,7 @@ fun FolderNavItem(name: String, selected: Boolean, folder: Folder? = null, onCli
 }
 
 @Composable
-fun NoteCard(note: Note, onClick: () -> Unit) {
+fun NoteCard(note: Note, isFavorite: Boolean, onToggleFavorite: () -> Unit, onClick: () -> Unit) {
     ElevatedCard(
         onClick = onClick, modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(19.dp),
@@ -627,8 +644,13 @@ fun NoteCard(note: Note, onClick: () -> Unit) {
         colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 15.dp)) {
-            Text(note.title.ifBlank { "Bez tytułu" }, style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold, maxLines = 2, color = MaterialTheme.colorScheme.onSurface)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(note.title.ifBlank { "Bez tytułu" }, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold, maxLines = 2, color = MaterialTheme.colorScheme.onSurface)
+                IconButton(onClick = onToggleFavorite, modifier = Modifier.size(34.dp)) {
+                    Icon(if (isFavorite) Icons.Default.Star else Icons.Default.StarBorder, contentDescription = if (isFavorite) "Usuń z ulubionych" else "Dodaj do ulubionych", tint = if (isFavorite) Color(0xFFFFB84D) else MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
             if (note.content.isNotBlank()) {
                 Spacer(Modifier.height(7.dp))
                 Text(note.content.trim(), maxLines = 3, style = MaterialTheme.typography.bodyMedium,
@@ -833,7 +855,7 @@ fun SettingsScreen(dark: Boolean, onDarkChange: (Boolean) -> Unit, onBack: () ->
         Spacer(Modifier.height(24.dp)); Text("Wygląd", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         Row(Modifier.fillMaxWidth().clickable { onDarkChange(false) }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) { Text("Jasny motyw", Modifier.weight(1f)); RadioButton(selected = !dark, onClick = { onDarkChange(false) }) }
         Row(Modifier.fillMaxWidth().clickable { onDarkChange(true) }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) { Text("Ciemny motyw", Modifier.weight(1f)); RadioButton(selected = dark, onClick = { onDarkChange(true) }) }
-        Spacer(Modifier.height(20.dp)); Text("Brudnopis 0.6.0", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(20.dp)); Text("Brudnopis 0.7.0", color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text("Notatki i foldery są przechowywane lokalnie na tym urządzeniu.", color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
