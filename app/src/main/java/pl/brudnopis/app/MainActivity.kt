@@ -1,6 +1,7 @@
 package pl.brudnopis.app
 
 import android.os.Bundle
+import android.graphics.BitmapFactory
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -42,6 +43,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -276,9 +279,8 @@ fun HomeScreen(vm: NotesViewModel, onNew: () -> Unit, onOpen: (Note) -> Unit, on
                 containerColor = Color(0xF20B1428),
                 tonalElevation = 0.dp
             ) {
-                NavigationBarItem(selected = showingFavorites, onClick = { onTabChange("ulubione"); showFolders = false }, icon = { Icon(Icons.Default.Star, contentDescription = null) }, label = { Text("Ulubione") })
                 NavigationBarItem(selected = selectedTab == "notatki", onClick = { onTabChange("notatki"); showFolders = false }, icon = { Icon(Icons.Default.Edit, contentDescription = null) }, label = { Text("Notatki") })
-                NavigationBarItem(selected = showingFolders, onClick = { onTabChange("foldery"); showFolders = true }, icon = { Icon(Icons.Default.Folder, contentDescription = null) }, label = { Text("Foldery") })
+                NavigationBarItem(selected = showingFavorites, onClick = { onTabChange("ulubione"); showFolders = false }, icon = { Icon(Icons.Default.Star, contentDescription = null) }, label = { Text("Ulubione") })
                 NavigationBarItem(selected = selectedTab == "ustawienia", onClick = onSettings, icon = { Icon(Icons.Default.Settings, contentDescription = null) }, label = { Text("Ustawienia") })
             }
         },
@@ -329,7 +331,7 @@ fun HomeScreen(vm: NotesViewModel, onNew: () -> Unit, onOpen: (Note) -> Unit, on
                     shape = RoundedCornerShape(18.dp),
                     colors = OutlinedTextFieldDefaults.colors(
                         unfocusedContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
-                        focusedContainerColor = MaterialTheme.colorScheme.surface,
+                        focusedContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
                         unfocusedBorderColor = Color.Transparent,
                         focusedBorderColor = MaterialTheme.colorScheme.primary
                     )
@@ -478,34 +480,21 @@ fun HomeScreen(vm: NotesViewModel, onNew: () -> Unit, onOpen: (Note) -> Unit, on
 
 @Composable
 fun MoonlitHeader() {
-    Box(
-        Modifier.fillMaxWidth().height(190.dp).clip(RoundedCornerShape(24.dp))
-            .background(Brush.verticalGradient(listOf(Color(0xFF263B67), Color(0xFF172747), Color(0xFF101A32))))
-    ) {
-        Canvas(Modifier.fillMaxSize()) {
-            val w = size.width
-            val h = size.height
-            drawCircle(Color(0xFFFFE9B5).copy(alpha = 0.92f), radius = h * 0.19f,
-                center = androidx.compose.ui.geometry.Offset(w * 0.78f, h * 0.30f))
-            val ridge = Path().apply {
-                moveTo(0f, h * 0.72f)
-                lineTo(w * 0.20f, h * 0.48f)
-                lineTo(w * 0.36f, h * 0.67f)
-                lineTo(w * 0.55f, h * 0.43f)
-                lineTo(w * 0.78f, h * 0.70f)
-                lineTo(w, h * 0.52f)
-                lineTo(w, h)
-                lineTo(0f, h)
-                close()
-            }
-            drawPath(ridge, Color(0xFF0D1930).copy(alpha = 0.90f))
-        }
-        Column(Modifier.align(Alignment.BottomStart).padding(20.dp)) {
-            Text("Spisz to,\nco ważne…", style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold, color = Color.White)
-            Spacer(Modifier.height(5.dp))
-            Text("Twoje myśli. Twoje miejsce.", style = MaterialTheme.typography.bodyMedium,
-                color = Color(0xFFD8E1F7))
+    val context = LocalContext.current
+    val landscape = remember {
+        val source = BitmapFactory.decodeResource(context.resources, R.drawable.moonlit_lake)
+        Bitmap.createBitmap(source, 802, 422, 306, 336).asImageBitmap().also { source.recycle() }
+    }
+    Box(Modifier.fillMaxWidth().height(222.dp).clip(RoundedCornerShape(25.dp))) {
+        Image(landscape, contentDescription = "Księżyc nad jeziorem i leśny pomost",
+            contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0xC9091229), Color(0x55101932), Color(0x11101932)))))
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x22101932), Color.Transparent, Color(0xAA080F20)))))
+        Column(Modifier.align(Alignment.BottomStart).padding(start = 19.dp, end = 16.dp, bottom = 19.dp)) {
+            Text("Spisz to,", color = Color.White, fontWeight = FontWeight.Light,
+                style = MaterialTheme.typography.headlineMedium, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic)
+            Text("co ważne…", color = Color.White, fontWeight = FontWeight.Light,
+                style = MaterialTheme.typography.headlineMedium, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic)
         }
     }
 }
@@ -666,8 +655,8 @@ fun EditorScreen(
             Spacer(Modifier.height(12.dp))
             Box {
                 Surface(
-                    color = MaterialTheme.colorScheme.surface,
-                    shape = RoundedCornerShape(13.dp),
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+                    shape = RoundedCornerShape(16.dp),
                     modifier = Modifier.fillMaxWidth().clickable { folderMenu = true }
                 ) {
                     Row(Modifier.padding(horizontal = 13.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -695,7 +684,7 @@ fun EditorScreen(
                 placeholder = { Text("Zacznij pisać…") },
                 shape = RoundedCornerShape(17.dp),
                 colors = OutlinedTextFieldDefaults.colors(
-                    unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.90f),
                     focusedContainerColor = MaterialTheme.colorScheme.surface,
                     unfocusedBorderColor = MaterialTheme.colorScheme.surfaceVariant,
                     focusedBorderColor = MaterialTheme.colorScheme.primary
