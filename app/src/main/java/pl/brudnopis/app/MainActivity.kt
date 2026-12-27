@@ -803,7 +803,7 @@ fun SettingsScreen(dark: Boolean, onDarkChange: (Boolean) -> Unit, onBack: () ->
         Spacer(Modifier.height(24.dp)); Text("Wygląd", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         Row(Modifier.fillMaxWidth().clickable { onDarkChange(false) }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) { Text("Jasny motyw", Modifier.weight(1f)); RadioButton(selected = !dark, onClick = { onDarkChange(false) }) }
         Row(Modifier.fillMaxWidth().clickable { onDarkChange(true) }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) { Text("Ciemny motyw", Modifier.weight(1f)); RadioButton(selected = dark, onClick = { onDarkChange(true) }) }
-        Spacer(Modifier.height(20.dp)); Text("Brudnopis 0.7.0", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(20.dp)); Text("Brudnopis 0.9.0", color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text("Notatki i foldery są przechowywane lokalnie na tym urządzeniu.", color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
