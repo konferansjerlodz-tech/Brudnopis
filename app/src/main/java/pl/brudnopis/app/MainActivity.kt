@@ -2,6 +2,7 @@ package pl.brudnopis.app
 
 import android.os.Bundle
 import android.graphics.BitmapFactory
+import android.graphics.Bitmap
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -276,7 +277,7 @@ fun HomeScreen(vm: NotesViewModel, onNew: () -> Unit, onOpen: (Note) -> Unit, on
         },
         bottomBar = {
             NavigationBar(
-                containerColor = Color(0xF20B1428),
+                containerColor = Color(0xE6101830),
                 tonalElevation = 0.dp
             ) {
                 NavigationBarItem(selected = selectedTab == "notatki", onClick = { onTabChange("notatki"); showFolders = false }, icon = { Icon(Icons.Default.Edit, contentDescription = null) }, label = { Text("Notatki") })
@@ -568,10 +569,16 @@ fun NoteCard(note: Note, isFavorite: Boolean, onToggleFavorite: () -> Unit, onCl
         onClick = onClick, modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(19.dp),
         elevation = CardDefaults.elevatedCardElevation(defaultElevation = 0.dp),
-        colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f))
+        colors = CardDefaults.elevatedCardColors(containerColor = Color(0xE6222D50))
     ) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 15.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
+                Surface(color = Color(0x333F8BFF), shape = RoundedCornerShape(13.dp), modifier = Modifier.size(42.dp)) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(Icons.Default.Edit, contentDescription = null, tint = Color(0xFF9BC8FF), modifier = Modifier.size(21.dp))
+                    }
+                }
+                Spacer(Modifier.width(11.dp))
                 Text(note.title.ifBlank { "Bez tytułu" }, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold, maxLines = 2, color = MaterialTheme.colorScheme.onSurface)
                 IconButton(onClick = onToggleFavorite, modifier = Modifier.size(34.dp)) {
@@ -627,7 +634,7 @@ fun EditorScreen(
             TopAppBarCompat(if (note == null) "Nowa notatka" else "Edytuj notatkę", onBack, if (note != null) onDelete else null)
         },
         bottomBar = {
-            Surface(color = Color(0xF20B1428), shadowElevation = 0.dp) {
+            Surface(color = Color(0xE6101830), shadowElevation = 0.dp) {
                 Button(
                     onClick = { onSave(title, content, tags, folderId) },
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp).height(52.dp),
