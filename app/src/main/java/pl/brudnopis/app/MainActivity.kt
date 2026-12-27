@@ -144,8 +144,9 @@ private val FAVORITE_IDS_KEY = stringSetPreferencesKey("favorite_note_ids")
 private val BgTop = Color(0xFF0E1730)
 private val BgMid = Color(0xFF152040)
 private val BgBottom = Color(0xFF0A1020)
-private val Card = Color(0xFF1C2744)
-private val CardElevated = Color(0xFF243152)
+// Półprzezroczyste powierzchnie pozwalają zachować widoczność nocnego krajobrazu.
+private val Card = Color(0xD91C2744)
+private val CardElevated = Color(0xE6243152)
 private val Lilac = Color(0xFFB8A4FF)
 private val Gold = Color(0xFFFFC15A)
 private val Mist = Color(0xFF9AA6C4)
@@ -569,15 +570,19 @@ fun HomeScreen(
 @Composable
 private fun HeroBanner() {
     val context = LocalContext.current
+    // Wycinamy wyłącznie fotografię z obszaru ekranu głównego planszy.
+    // Nie wolno wyświetlać całego arkusza sześciu makiet jako grafiki w aplikacji.
     val bmp = remember {
         runCatching {
-            BitmapFactory.decodeResource(context.resources, R.drawable.moonlit_lake)?.asImageBitmap()
+            BitmapFactory.decodeResource(context.resources, R.drawable.moonlit_lake)?.let { source ->
+                Bitmap.createBitmap(source, 75, 96, 335, 245).asImageBitmap().also { source.recycle() }
+            }
         }.getOrNull()
     }
     Box(
         Modifier
             .fillMaxWidth()
-            .height(170.dp)
+            .height(220.dp)
             .clip(RoundedCornerShape(22.dp))
     ) {
         if (bmp != null) {
