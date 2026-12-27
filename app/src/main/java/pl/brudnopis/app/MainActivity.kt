@@ -13,6 +13,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -40,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -180,8 +182,8 @@ fun BrudnopisApp(vm: NotesViewModel) {
             primaryContainer = Color(0xFF29294B),
             onPrimaryContainer = Color(0xFFE8E1FF),
             secondary = Color(0xFF91C8E8),
-            surface = Color(0xFF171D36),
-            surfaceVariant = Color(0xFF222B49),
+            surface = Color(0xD91B2541),
+            surfaceVariant = Color(0xD92A3658),
             onSurface = Color(0xFFF4F2FF),
             onSurfaceVariant = Color(0xFFB5BEDB),
             background = Color.Transparent
@@ -199,19 +201,15 @@ fun BrudnopisApp(vm: NotesViewModel) {
         )
     ) {
         Box(Modifier.fillMaxSize()) {
-            Image(
-                painter = androidx.compose.ui.res.painterResource(id = pl.brudnopis.app.R.drawable.moonlit_lake),
-                contentDescription = null,
-                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
-            )
-            Box(Modifier.fillMaxSize().background(
-                Brush.verticalGradient(
-                    0f to Color(0x6606101B),
-                    0.42f to Color(0x9906101B),
-                    1f to Color(0xE606101B)
+            Box(
+                Modifier.fillMaxSize().background(
+                    Brush.verticalGradient(
+                        0f to Color(0xFF101A35),
+                        0.48f to Color(0xFF182747),
+                        1f to Color(0xFF080F20)
+                    )
                 )
-            ))
+            )
             Surface(Modifier.fillMaxSize(), color = Color.Transparent) {
                 when {
                 showSettings -> SettingsScreen(dark, { enabled -> scope.launch { context.settingsDataStore.edit { it[DARK_MODE_KEY] = enabled } } }, { showSettings = false })
@@ -275,7 +273,7 @@ fun HomeScreen(vm: NotesViewModel, onNew: () -> Unit, onOpen: (Note) -> Unit, on
         },
         bottomBar = {
             NavigationBar(
-                containerColor = Color(0xD9101B2A),
+                containerColor = Color(0xF20B1428),
                 tonalElevation = 0.dp
             ) {
                 NavigationBarItem(selected = showingFavorites, onClick = { onTabChange("ulubione"); showFolders = false }, icon = { Icon(Icons.Default.Star, contentDescription = null) }, label = { Text("Ulubione") })
@@ -330,7 +328,7 @@ fun HomeScreen(vm: NotesViewModel, onNew: () -> Unit, onOpen: (Note) -> Unit, on
                     singleLine = true,
                     shape = RoundedCornerShape(18.dp),
                     colors = OutlinedTextFieldDefaults.colors(
-                        unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
                         focusedContainerColor = MaterialTheme.colorScheme.surface,
                         unfocusedBorderColor = Color.Transparent,
                         focusedBorderColor = MaterialTheme.colorScheme.primary
@@ -358,7 +356,7 @@ fun HomeScreen(vm: NotesViewModel, onNew: () -> Unit, onOpen: (Note) -> Unit, on
                             pair.forEachIndexed { columnIndex, folder ->
                                 val accent = folderAccents[(rowIndex * 2 + columnIndex) % folderAccents.size]
                                 Surface(
-                                    color = if (selectedFolder == folder.id) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
+                                    color = if (selectedFolder == folder.id) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface.copy(alpha = 0.82f),
                                     shape = RoundedCornerShape(16.dp),
                                     modifier = Modifier.weight(1f).clickable { vm.selectFolder(folder.id) }
                                 ) {
@@ -480,24 +478,37 @@ fun HomeScreen(vm: NotesViewModel, onNew: () -> Unit, onOpen: (Note) -> Unit, on
 
 @Composable
 fun MoonlitHeader() {
-    Column(
-        modifier = Modifier.fillMaxWidth().padding(start = 4.dp, top = 8.dp, bottom = 12.dp)
+    Box(
+        Modifier.fillMaxWidth().height(190.dp).clip(RoundedCornerShape(24.dp))
+            .background(Brush.verticalGradient(listOf(Color(0xFF263B67), Color(0xFF172747), Color(0xFF101A32))))
     ) {
-        Text(
-            "Spisz to, co ważne…",
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Bold,
-            color = Color(0xFFF5F2FF)
-        )
-        Spacer(Modifier.height(4.dp))
-        Text(
-            "Twoje myśli. Twoje miejsce.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = Color(0xFFD5DDF3)
-        )
+        Canvas(Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            drawCircle(Color(0xFFFFE9B5).copy(alpha = 0.92f), radius = h * 0.19f,
+                center = androidx.compose.ui.geometry.Offset(w * 0.78f, h * 0.30f))
+            val ridge = Path().apply {
+                moveTo(0f, h * 0.72f)
+                lineTo(w * 0.20f, h * 0.48f)
+                lineTo(w * 0.36f, h * 0.67f)
+                lineTo(w * 0.55f, h * 0.43f)
+                lineTo(w * 0.78f, h * 0.70f)
+                lineTo(w, h * 0.52f)
+                lineTo(w, h)
+                lineTo(0f, h)
+                close()
+            }
+            drawPath(ridge, Color(0xFF0D1930).copy(alpha = 0.90f))
+        }
+        Column(Modifier.align(Alignment.BottomStart).padding(20.dp)) {
+            Text("Spisz to,\nco ważne…", style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold, color = Color.White)
+            Spacer(Modifier.height(5.dp))
+            Text("Twoje myśli. Twoje miejsce.", style = MaterialTheme.typography.bodyMedium,
+                color = Color(0xFFD8E1F7))
+        }
     }
 }
-
 @Composable
 fun TopAppBarCompatHome(title: String, onSettings: () -> Unit) {
     Surface(color = Color.Transparent) {
@@ -622,12 +633,12 @@ fun EditorScreen(
     var folderId by remember(note?.id) { mutableStateOf(note?.folderId ?: initialFolderId) }
     var folderMenu by remember { mutableStateOf(false) }
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = Color.Transparent,
         topBar = {
             TopAppBarCompat(if (note == null) "Nowa notatka" else "Edytuj notatkę", onBack, if (note != null) onDelete else null)
         },
         bottomBar = {
-            Surface(color = Color(0xD9101B2A), shadowElevation = 0.dp) {
+            Surface(color = Color(0xF20B1428), shadowElevation = 0.dp) {
                 Button(
                     onClick = { onSave(title, content, tags, folderId) },
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp).height(52.dp),
@@ -647,7 +658,7 @@ fun EditorScreen(
                 singleLine = true, shape = RoundedCornerShape(14.dp),
                 colors = TextFieldDefaults.colors(
                     focusedContainerColor = MaterialTheme.colorScheme.surface,
-                    unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
                     focusedIndicatorColor = Color.Transparent,
                     unfocusedIndicatorColor = Color.Transparent
                 )
@@ -774,9 +785,12 @@ fun AttachmentAction(label: String, icon: androidx.compose.ui.graphics.vector.Im
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TopAppBarCompat(title: String, onBack: () -> Unit, onDelete: (() -> Unit)?) {
-    TopAppBar(title = { Text(title, fontWeight = FontWeight.SemiBold) }, navigationIcon = {
-        IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "Wstecz") }
-    }, actions = { if (onDelete != null) IconButton(onClick = onDelete) { Icon(Icons.Default.Delete, contentDescription = "Usuń notatkę") } })
+    TopAppBar(
+        title = { Text(title, fontWeight = FontWeight.SemiBold) },
+        navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "Wstecz") } },
+        actions = { if (onDelete != null) IconButton(onClick = onDelete) { Icon(Icons.Default.Delete, contentDescription = "Usuń notatkę") } },
+        colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, titleContentColor = Color(0xFFF5F3FF), navigationIconContentColor = Color(0xFFE2DFFF), actionIconContentColor = Color(0xFFE2DFFF))
+    )
 }
 
 @Composable
