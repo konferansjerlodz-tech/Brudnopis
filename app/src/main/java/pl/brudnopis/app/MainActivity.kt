@@ -34,6 +34,9 @@ import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Brush
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.PictureAsPdf
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -764,26 +767,17 @@ fun EditorScreen(
                 )
             )
             Spacer(Modifier.height(11.dp))
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.weight(1f)) {
-                    Text("ZAŁĄCZNIKI", style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
-                    Text(
-                        if (note == null) "Zapisz notatkę, aby dodać pliki" else
-                            if (attachments.isEmpty()) "Zdjęcia i dokumenty PDF" else "${attachments.size} plik(i)",
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                OutlinedButton(
-                    onClick = { attachmentPicker.launch(arrayOf("image/*", "application/pdf")) },
-                    enabled = note != null,
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(17.dp))
-                    Spacer(Modifier.width(5.dp))
-                    Text("Dodaj plik")
-                }
+            Text("Dodaj coś do notatki", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(9.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                AttachmentAction("Zdjęcie", Icons.Default.Image, note != null, Modifier.weight(1f)) { attachmentPicker.launch(arrayOf("image/*")) }
+                AttachmentAction("Plik PDF", Icons.Default.PictureAsPdf, note != null, Modifier.weight(1f)) { attachmentPicker.launch(arrayOf("application/pdf")) }
+                AttachmentAction("Dyktafon", Icons.Default.Mic, false, Modifier.weight(1f)) { }
+                AttachmentAction("Rysunek", Icons.Default.Brush, false, Modifier.weight(1f)) { }
             }
+            Spacer(Modifier.height(10.dp))
+            Text(if (note == null) "Zapisz notatkę, aby dodawać załączniki." else if (attachments.isEmpty()) "Zdjęcia i dokumenty PDF" else "${attachments.size} załącznik(i)",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (attachments.isNotEmpty()) {
                 LazyColumn(
                     modifier = Modifier.fillMaxWidth().heightIn(max = 112.dp),
@@ -833,6 +827,22 @@ fun EditorScreen(
                     focusedBorderColor = MaterialTheme.colorScheme.primary
                 )
             )
+        }
+    }
+}
+
+@Composable
+fun AttachmentAction(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, enabled: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Surface(
+        modifier = modifier.height(72.dp).clickable(enabled = enabled, onClick = onClick),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (enabled) 0.82f else 0.38f),
+        shape = RoundedCornerShape(15.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.18f))
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            Icon(icon, contentDescription = null, tint = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f))
+            Spacer(Modifier.height(5.dp))
+            Text(label, style = MaterialTheme.typography.labelSmall, maxLines = 1)
         }
     }
 }
