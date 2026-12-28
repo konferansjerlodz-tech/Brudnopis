@@ -14,8 +14,8 @@ android {
         applicationId = "pl.brudnopis.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 17
-        versionName = "0.9.6"
+        versionCode = 18
+        versionName = "0.9.7"
     }
 
     compileOptions {
