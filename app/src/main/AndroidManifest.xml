@@ -2,8 +2,8 @@
     <application
         android:allowBackup="false"
         android:label="MoonNote"
-        android:icon="@drawable/ikona1"
-        android:theme="@android:style/Theme.Material.Light.NoActionBar"
+        android:icon="@drawable/ikona"
+        android:theme="@style/MoonNoteTheme"
         android:supportsRtl="true">
         <activity
             android:name=".MainActivity"
