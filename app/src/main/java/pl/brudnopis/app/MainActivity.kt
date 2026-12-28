@@ -909,14 +909,14 @@ fun EditorScreen(
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         uris.forEach { uri -> if (note == null) pendingAttachments = pendingAttachments + uri else onAddAttachment(uri) }
     }
+    var title by remember(note?.id) { mutableStateOf(note?.title ?: "") }
+    var content by remember(note?.id) { mutableStateOf(note?.content ?: "") }
     val speechLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
         if (result.resultCode == android.app.Activity.RESULT_OK && !spoken.isNullOrBlank()) {
             content = listOf(content.trimEnd(), spoken).filter { it.isNotBlank() }.joinToString("\n")
         }
     }
-    var title by remember(note?.id) { mutableStateOf(note?.title ?: "") }
-    var content by remember(note?.id) { mutableStateOf(note?.content ?: "") }
     var tags by remember(note?.id) { mutableStateOf(note?.tags ?: "") }
     var folderId by remember(note?.id) { mutableStateOf(note?.folderId ?: initialFolderId) }
     var folderMenu by remember { mutableStateOf(false) }
@@ -959,10 +959,10 @@ fun EditorScreen(
                     Modifier.fillMaxWidth().navigationBarsPadding().padding(vertical = 10.dp),
                     horizontalArrangement = Arrangement.SpaceEvenly
                 ) {
-                    IconButton(onClick = { if (note != null) picker.launch(arrayOf("image/*", "application/pdf", "*/*")) }, enabled = note != null) {
-                        Icon(Icons.Default.Image, null, tint = if (note != null) White else Mist.copy(alpha = 0.4f))
+                    IconButton(onClick = { picker.launch(arrayOf("image/*", "application/pdf", "*/*")) }) {
+                        Icon(Icons.Default.Image, null, tint = White)
                     }
-                    IconButton(onClick = { if (note != null) picker.launch(arrayOf("*/*")) }, enabled = note != null) {
+                    IconButton(onClick = { picker.launch(arrayOf("*/*")) }) {
                         Icon(Icons.Default.AttachFile, null, tint = if (note != null) White else Mist.copy(alpha = 0.4f))
                     }
                     IconButton(onClick = {
