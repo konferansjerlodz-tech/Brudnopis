@@ -5,6 +5,7 @@ import android.content.Intent
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Bundle
+import android.speech.RecognizerIntent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -200,17 +201,20 @@ class NotesViewModel(
         viewModelScope.launch { if (name.isNotBlank()) folderDao.insert(Folder(name = name.trim())) }
     }
     fun deleteFolder(folder: Folder) { viewModelScope.launch { folderDao.delete(folder) } }
-    fun save(id: Long?, title: String, content: String, tags: String, folderId: Long?) {
+    fun save(id: Long?, title: String, content: String, tags: String, folderId: Long?, pendingAttachments: List<Uri> = emptyList()) {
         viewModelScope.launch {
             val cleanTitle = title.trim().ifBlank { "Bez tytułu" }
-            if (id == null) dao.insert(Note(title = cleanTitle, content = content, tags = tags, folderId = folderId))
-            else dao.update(Note(id = id, title = cleanTitle, content = content, tags = tags, folderId = folderId))
+            val noteId = if (id == null) dao.insert(Note(title = cleanTitle, content = content, tags = tags, folderId = folderId))
+                else { dao.update(Note(id = id, title = cleanTitle, content = content, tags = tags, folderId = folderId)); id }
+            pendingAttachments.forEach { persistAttachment(noteId, it) }
         }
     }
     fun delete(note: Note) { viewModelScope.launch { dao.delete(note) } }
     fun attachments(noteId: Long): Flow<List<NoteAttachment>> = attachmentDao.observeForNote(noteId)
     fun addAttachment(noteId: Long, uri: Uri) {
-        viewModelScope.launch {
+        viewModelScope.launch { persistAttachment(noteId, uri) }
+    }
+    private suspend fun persistAttachment(noteId: Long, uri: Uri) {
             runCatching {
                 val resolver = appContext.contentResolver
                 val displayName = resolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)
@@ -230,7 +234,6 @@ class NotesViewModel(
                     )
                 )
             }
-        }
     }
     fun deleteAttachment(attachment: NoteAttachment) {
         viewModelScope.launch {
@@ -351,8 +354,8 @@ fun BrudnopisApp(vm: NotesViewModel) {
                         onDeleteAttachment = vm::deleteAttachment,
                         initialFolderId = note?.folderId ?: currentFolder?.takeIf { it > 0 },
                         onBack = { selected = null; creating = false },
-                        onSave = { title, content, tags, folderId ->
-                            vm.save(note?.id, title, content, tags, folderId)
+                        onSave = { title, content, tags, folderId, pendingAttachments ->
+                            vm.save(note?.id, title, content, tags, folderId, pendingAttachments)
                             selected = null; creating = false
                         },
                         onDelete = {
@@ -432,7 +435,7 @@ fun HomeScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(Modifier.weight(1f)) {
-                    Text("Brudnopis", color = White, fontWeight = FontWeight.Bold, fontSize = 23.sp)
+                    Text("MoonNote", color = White, fontWeight = FontWeight.Bold, fontSize = 23.sp)
                     Text("Twoje myśli, Twoje miejsce.", color = Mist, fontSize = 12.sp)
                 }
                 IconButton(onClick = onSearch) {
@@ -445,7 +448,7 @@ fun HomeScreen(
         },
         bottomBar = {
             NavigationBar(
-                containerColor = Color(0xE610182D),
+                containerColor = Color(0x8810182D),
                 tonalElevation = 0.dp,
                 modifier = Modifier.navigationBarsPadding()
             ) {
@@ -899,11 +902,18 @@ fun EditorScreen(
     note: Note?, folders: List<Folder>, initialFolderId: Long?, attachments: List<NoteAttachment>,
     isFavorite: Boolean, onToggleFavorite: () -> Unit,
     onAddAttachment: (Uri) -> Unit, onDeleteAttachment: (NoteAttachment) -> Unit,
-    onBack: () -> Unit, onSave: (String, String, String, Long?) -> Unit, onDelete: () -> Unit
+    onBack: () -> Unit, onSave: (String, String, String, Long?, List<Uri>) -> Unit, onDelete: () -> Unit
 ) {
     val context = LocalContext.current
+    var pendingAttachments by remember(note?.id) { mutableStateOf<List<Uri>>(emptyList()) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
-        uris.forEach(onAddAttachment)
+        uris.forEach { uri -> if (note == null) pendingAttachments = pendingAttachments + uri else onAddAttachment(uri) }
+    }
+    val speechLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+        if (result.resultCode == android.app.Activity.RESULT_OK && !spoken.isNullOrBlank()) {
+            content = listOf(content.trimEnd(), spoken).filter { it.isNotBlank() }.joinToString("\n")
+        }
     }
     var title by remember(note?.id) { mutableStateOf(note?.title ?: "") }
     var content by remember(note?.id) { mutableStateOf(note?.content ?: "") }
@@ -911,6 +921,7 @@ fun EditorScreen(
     var folderId by remember(note?.id) { mutableStateOf(note?.folderId ?: initialFolderId) }
     var folderMenu by remember { mutableStateOf(false) }
     var showTags by remember { mutableStateOf(false) }
+    var showDeleteConfirmation by remember { mutableStateOf(false) }
 
     Scaffold(
         containerColor = Color.Transparent,
@@ -927,14 +938,14 @@ fun EditorScreen(
                     IconButton(onClick = onToggleFavorite) {
                         Icon(if (isFavorite) Icons.Default.Star else Icons.Default.StarBorder, null, tint = if (isFavorite) Gold else Mist)
                     }
-                    IconButton(onClick = onDelete) {
+                    IconButton(onClick = { showDeleteConfirmation = true }) {
                         Icon(Icons.Default.Delete, "Usuń", tint = Mist)
                     }
                 }
                 Surface(
                     color = Lilac, shape = CircleShape,
                     modifier = Modifier.padding(end = 10.dp).size(40.dp).clip(CircleShape)
-                        .clickable { onSave(title, content, tags, folderId) }
+                        .clickable { onSave(title, content, tags, folderId, pendingAttachments) }
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(Icons.Default.Check, "Zapisz", tint = Color(0xFF16122A))
@@ -954,8 +965,16 @@ fun EditorScreen(
                     IconButton(onClick = { if (note != null) picker.launch(arrayOf("*/*")) }, enabled = note != null) {
                         Icon(Icons.Default.AttachFile, null, tint = if (note != null) White else Mist.copy(alpha = 0.4f))
                     }
-                    IconButton(onClick = {}, enabled = false) {
-                        Icon(Icons.Default.Mic, null, tint = Mist.copy(alpha = 0.4f))
+                    IconButton(onClick = {
+                        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "pl-PL")
+                            putExtra(RecognizerIntent.EXTRA_PROMPT, "Mów — MoonNote zamieni mowę na tekst")
+                            putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+                        }
+                        runCatching { speechLauncher.launch(intent) }
+                    }) {
+                        Icon(Icons.Default.Mic, "Dyktuj tekst", tint = Lilac)
                     }
                     IconButton(onClick = { showTags = !showTags }) {
                         Icon(Icons.Default.Tag, null, tint = White)
@@ -1041,32 +1060,48 @@ fun EditorScreen(
                     }
                 )
             }
-            if (note != null) {
-                Spacer(Modifier.height(18.dp))
-                Text("Załączniki (${attachments.size})", color = White, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(18.dp))
+            Text("Załączniki (${attachments.size + pendingAttachments.size})", color = White, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(10.dp))
+            if (attachments.isNotEmpty() || pendingAttachments.isNotEmpty()) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                    attachments.forEach { a -> AttachmentChip(a, context, onDeleteAttachment) }
+                    pendingAttachments.forEachIndexed { index, uri ->
+                        Surface(color = CardElevated, shape = RoundedCornerShape(14.dp)) {
+                            Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Default.AttachFile, null, tint = Lilac)
+                                Spacer(Modifier.width(6.dp))
+                                Text(uri.lastPathSegment?.substringAfterLast('/') ?: "Nowy załącznik", color = White, fontSize = 11.sp, maxLines = 1)
+                                IconButton(onClick = { pendingAttachments = pendingAttachments.filterIndexed { i, _ -> i != index } }, modifier = Modifier.size(24.dp)) {
+                                    Icon(Icons.Default.Close, null, tint = Mist, modifier = Modifier.size(14.dp))
+                                }
+                            }
+                        }
+                    }
+                }
                 Spacer(Modifier.height(10.dp))
-                if (attachments.isNotEmpty()) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
-                        attachments.forEach { a -> AttachmentChip(a, context, onDeleteAttachment) }
-                    }
-                    Spacer(Modifier.height(10.dp))
+            }
+            Surface(
+                color = Color.Transparent, shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.fillMaxWidth()
+                    .border(1.dp, Mist.copy(alpha = 0.35f), RoundedCornerShape(14.dp))
+                    .clickable { picker.launch(arrayOf("image/*", "application/pdf", "*/*")) }
+            ) {
+                Box(Modifier.padding(vertical = 14.dp), contentAlignment = Alignment.Center) {
+                    Text("+ Dodaj załącznik", color = Mist)
                 }
-                Surface(
-                    color = Color.Transparent, shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.fillMaxWidth()
-                        .border(1.dp, Mist.copy(alpha = 0.35f), RoundedCornerShape(14.dp))
-                        .clickable { picker.launch(arrayOf("image/*", "application/pdf", "*/*")) }
-                ) {
-                    Box(Modifier.padding(vertical = 14.dp), contentAlignment = Alignment.Center) {
-                        Text("+ Dodaj załącznik", color = Mist)
-                    }
-                }
-            } else {
-                Spacer(Modifier.height(12.dp))
-                Text("Zapisz notatkę, aby dodać załączniki.", color = Mist, fontSize = 13.sp)
             }
             Spacer(Modifier.height(28.dp))
         }
+    }
+    if (showDeleteConfirmation) {
+        AlertDialog(
+            onDismissRequest = { showDeleteConfirmation = false },
+            title = { Text("Usunąć notatkę?") },
+            text = { Text("Notatka zostanie trwale usunięta. Tej czynności nie można cofnąć.") },
+            confirmButton = { TextButton(onClick = { showDeleteConfirmation = false; onDelete() }) { Text("Usuń") } },
+            dismissButton = { TextButton(onClick = { showDeleteConfirmation = false }) { Text("Anuluj") } }
+        )
     }
 }
 
@@ -1129,7 +1164,7 @@ fun SettingsScreen(dark: Boolean, onDarkChange: (Boolean) -> Unit, onBack: () ->
             Spacer(Modifier.height(22.dp))
             SettingsRow(Icons.Default.Cloud, "Synchronizacja danych", "Dane przechowywane lokalnie na Twoim urządzeniu.")
             Spacer(Modifier.height(10.dp))
-            SettingsRow(Icons.Default.Info, "Informacje", "Brudnopis v0.9.4")
+            SettingsRow(Icons.Default.Info, "Informacje", "MoonNote v0.9.4")
             Spacer(Modifier.height(24.dp))
         }
     }
