@@ -136,6 +136,8 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import pl.brudnopis.app.data.AttachmentDao
+import pl.brudnopis.app.data.CalendarEventDao
+import pl.brudnopis.app.data.CalendarEvent
 import pl.brudnopis.app.data.BrudnopisDatabase
 import pl.brudnopis.app.data.Folder
 import pl.brudnopis.app.data.FolderDao
@@ -148,6 +150,7 @@ import pl.brudnopis.app.InlineChecklistEditor
 private val Context.settingsDataStore by preferencesDataStore(name = "brudnopis_settings")
 private val DARK_MODE_KEY = booleanPreferencesKey("dark_mode")
 private val FAVORITE_IDS_KEY = stringSetPreferencesKey("favorite_note_ids")
+private val CALENDAR_ENABLED_KEY = booleanPreferencesKey("calendar_enabled")
 
 private val BgTop = Color(0xFF0E1730)
 private val BgMid = Color(0xFF152040)
@@ -179,7 +182,7 @@ class MainActivity : ComponentActivity() {
             } else {
                 val vm: NotesViewModel = viewModel(
                     factory = NotesViewModel.Factory(
-                        db.noteDao(), db.folderDao(), db.attachmentDao(), applicationContext
+                        db.noteDao(), db.folderDao(), db.attachmentDao(), db.calendarEventDao(), applicationContext
                     )
                 )
                 BrudnopisApp(vm)
@@ -238,6 +241,7 @@ class NotesViewModel(
     private val dao: NoteDao,
     private val folderDao: FolderDao,
     private val attachmentDao: AttachmentDao,
+    private val calendarEventDao: CalendarEventDao,
     private val appContext: Context
 ) : ViewModel() {
     private val query = MutableStateFlow("")
@@ -245,6 +249,8 @@ class NotesViewModel(
     val searchText = query.asStateFlow()
     val selectedFolderId = selectedFolder.asStateFlow()
     val folders = folderDao.observeAll().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    val calendarEvents = calendarEventDao.observeAll().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    val allNotes = dao.observeAll().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     val notes = combine(query, selectedFolder) { q, folder -> q.trim() to folder }
         .flatMapLatest { (q, folder) ->
             when {
@@ -257,6 +263,7 @@ class NotesViewModel(
             }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    fun calendarDao(): CalendarEventDao = calendarEventDao
     fun search(value: String) { query.value = value }
     fun selectFolder(id: Long?) { selectedFolder.value = id }
     fun addFolder(name: String) {
@@ -309,11 +316,12 @@ class NotesViewModel(
         private val dao: NoteDao,
         private val folderDao: FolderDao,
         private val attachmentDao: AttachmentDao,
+        private val calendarEventDao: CalendarEventDao,
         private val appContext: Context
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T =
-            NotesViewModel(dao, folderDao, attachmentDao, appContext) as T
+            NotesViewModel(dao, folderDao, attachmentDao, calendarEventDao, appContext) as T
     }
 }
 
@@ -336,6 +344,7 @@ fun BrudnopisApp(vm: NotesViewModel) {
         context.settingsDataStore.data.map { it[FAVORITE_IDS_KEY] ?: emptySet() }
     }.collectAsState(initial = emptySet())
     val currentFolder by vm.selectedFolderId.collectAsState()
+    val showCalendar by remember(context) { context.settingsDataStore.data.map { it[CALENDAR_ENABLED_KEY] ?: true } }.collectAsState(initial = true)
 
     fun toggleFavorite(noteId: Long) {
         scope.launch {
@@ -401,10 +410,23 @@ fun BrudnopisApp(vm: NotesViewModel) {
             when {
                 showSettings -> SettingsScreen(
                     dark = dark,
+                    showCalendar = showCalendar,
+                    onCalendarChange = { enabled ->
+                        scope.launch { context.settingsDataStore.edit { it[CALENDAR_ENABLED_KEY] = enabled } }
+                        if (!enabled && selectedTab == "kalendarz") selectedTab = "notatki"
+                    },
                     onDarkChange = { enabled ->
                         scope.launch { context.settingsDataStore.edit { it[DARK_MODE_KEY] = enabled } }
                     },
                     onBack = { showSettings = false }
+                )
+                selectedTab == "kalendarz" && showCalendar -> CalendarScreen(
+                    dao = vm.calendarDao(),
+                    events = vm.calendarEvents.collectAsState().value,
+                    notes = vm.allNotes.collectAsState().value,
+                    onTabChange = { tab ->
+                        if (tab == "ustawienia") showSettings = true else selectedTab = tab
+                    }
                 )
                 selected != null || creating -> {
                     val note = selected
@@ -460,6 +482,7 @@ fun BrudnopisApp(vm: NotesViewModel) {
                     onSearch = { showSearch = true },
                     onAllFolders = { showFolders = true },
                     selectedTab = selectedTab,
+                    showCalendar = showCalendar,
                     onTabChange = { tab ->
                         selectedTab = tab
                         if (tab == "ustawienia") showSettings = true
@@ -486,6 +509,7 @@ fun HomeScreen(
     onSearch: () -> Unit,
     onAllFolders: () -> Unit,
     selectedTab: String,
+    showCalendar: Boolean,
     onTabChange: (String) -> Unit,
     favoriteIds: Set<String>,
     onToggleFavorite: (Long) -> Unit,
@@ -555,6 +579,12 @@ fun HomeScreen(
                     onClick = { onTabChange("ulubione") },
                     icon = { Icon(Icons.Default.Star, null) },
                     label = { Text("Ulubione") }, colors = colors
+                )
+                if (showCalendar) NavigationBarItem(
+                    selected = selectedTab == "kalendarz",
+                    onClick = { onTabChange("kalendarz") },
+                    icon = { Icon(Icons.Default.CalendarMonth, null) },
+                    label = { Text("Kalendarz") }, colors = colors
                 )
                 NavigationBarItem(
                     selected = selectedTab == "ustawienia",
@@ -1280,7 +1310,7 @@ private fun AttachmentChip(attachment: NoteAttachment, context: Context, onDelet
 }
 
 @Composable
-fun SettingsScreen(dark: Boolean, onDarkChange: (Boolean) -> Unit, onBack: () -> Unit) {
+fun SettingsScreen(dark: Boolean, showCalendar: Boolean, onCalendarChange: (Boolean) -> Unit, onDarkChange: (Boolean) -> Unit, onBack: () -> Unit) {
     Scaffold(
         containerColor = Color.Transparent,
         topBar = { TopBar("Ustawienia", onBack) }
@@ -1294,9 +1324,21 @@ fun SettingsScreen(dark: Boolean, onDarkChange: (Boolean) -> Unit, onBack: () ->
                 ThemeCard("Ciemny", Icons.Outlined.DarkMode, dark, Modifier.weight(1f)) { onDarkChange(true) }
             }
             Spacer(Modifier.height(22.dp))
+            Text("Nawigacja", color = White, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+            Spacer(Modifier.height(8.dp))
+            Surface(color = Card, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
+                Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Pokaż kalendarz", color = White, fontWeight = FontWeight.SemiBold)
+                        Text("Osobna zakładka w dolnym menu.", color = Mist, fontSize = 12.sp)
+                    }
+                    Switch(checked = showCalendar, onCheckedChange = onCalendarChange)
+                }
+            }
+            Spacer(Modifier.height(18.dp))
             SettingsRow(Icons.Default.Cloud, "Synchronizacja danych", "Dane przechowywane lokalnie na Twoim urządzeniu.")
             Spacer(Modifier.height(10.dp))
-            SettingsRow(Icons.Default.Info, "Informacje", "MoonNote v0.9.7")
+            SettingsRow(Icons.Default.Info, "Informacje", "MoonNote v0.9.10")
             Spacer(Modifier.height(24.dp))
         }
     }
