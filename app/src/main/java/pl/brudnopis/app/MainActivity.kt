@@ -45,6 +45,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Cloud
@@ -939,6 +940,15 @@ fun EditorScreen(
 ) {
     val context = LocalContext.current
     var pendingAttachments by remember(note?.id) { mutableStateOf<List<Uri>>(emptyList()) }
+    var cameraFile by remember { mutableStateOf<File?>(null) }
+    val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { success ->
+        val file = cameraFile
+        if (success && file != null) {
+            val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+            if (note == null) pendingAttachments = pendingAttachments + uri else onAddAttachment(uri)
+        } else file?.delete()
+        cameraFile = null
+    }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         uris.forEach { uri -> if (note == null) pendingAttachments = pendingAttachments + uri else onAddAttachment(uri) }
     }
@@ -992,8 +1002,16 @@ fun EditorScreen(
                     Modifier.fillMaxWidth().navigationBarsPadding().padding(vertical = 10.dp),
                     horizontalArrangement = Arrangement.SpaceEvenly
                 ) {
+                    IconButton(onClick = {
+                        runCatching {
+                            val dir = File(context.filesDir, "attachments").apply { mkdirs() }
+                            val photo = File(dir, "camera_${UUID.randomUUID()}.jpg")
+                            cameraFile = photo
+                            cameraLauncher.launch(FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", photo))
+                        }
+                    }) { Icon(Icons.Default.CameraAlt, "Zrób zdjęcie", tint = White) }
                     IconButton(onClick = { picker.launch(arrayOf("image/*", "application/pdf", "*/*")) }) {
-                        Icon(Icons.Default.Image, null, tint = White)
+                        Icon(Icons.Default.Image, "Wybierz zdjęcie lub plik", tint = White)
                     }
                     IconButton(onClick = { picker.launch(arrayOf("*/*")) }) {
                         Icon(Icons.Default.AttachFile, null, tint = if (note != null) White else Mist.copy(alpha = 0.4f))
