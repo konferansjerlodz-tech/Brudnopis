@@ -30,6 +30,12 @@ import java.util.Date
 import java.util.Locale
 import kotlinx.coroutines.launch
 
+private val CalendarCard = Color(0x331C2744)
+private val CalendarLilac = Color(0xFFB8A4FF)
+private val CalendarGold = Color(0xFFFFC15A)
+private val CalendarMist = Color(0xFF9AA6C4)
+private val CalendarWhite = Color(0xFFF5F3FF)
+
 @Composable
 fun CalendarScreen(
     dao: CalendarEventDao,
@@ -60,13 +66,13 @@ fun CalendarScreen(
                 Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Kalendarz", color = White, fontSize = 23.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, modifier = Modifier.weight(1f))
-                IconButton(onClick = { showAdd = true }) { Icon(Icons.Default.Add, "Dodaj wydarzenie", tint = White) }
+                Text("Kalendarz", color = CalendarWhite, fontSize = 23.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, modifier = Modifier.weight(1f))
+                IconButton(onClick = { showAdd = true }) { Icon(Icons.Default.Add, "Dodaj wydarzenie", tint = CalendarWhite) }
             }
         },
         bottomBar = {
             NavigationBar(containerColor = Color(0x2210182D), tonalElevation = 0.dp) {
-                val colors = NavigationBarItemDefaults.colors(selectedIconColor = Lilac, selectedTextColor = Lilac, unselectedIconColor = Mist, unselectedTextColor = Mist, indicatorColor = Color(0x332B2450))
+                val colors = NavigationBarItemDefaults.colors(selectedIconColor = CalendarLilac, selectedTextColor = CalendarLilac, unselectedIconColor = CalendarMist, unselectedTextColor = CalendarMist, indicatorColor = Color(0x332B2450))
                 NavigationBarItem(selected = false, onClick = { onTabChange("notatki") }, icon = { Icon(Icons.Default.Home, null) }, label = { Text("Notatki") }, colors = colors)
                 NavigationBarItem(selected = false, onClick = { onTabChange("ulubione") }, icon = { Icon(Icons.Default.Star, null) }, label = { Text("Ulubione") }, colors = colors)
                 NavigationBarItem(selected = true, onClick = {}, icon = { Icon(Icons.Default.CalendarMonth, null) }, label = { Text("Kalendarz") }, colors = colors)
@@ -75,20 +81,20 @@ fun CalendarScreen(
         }
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp)) {
-            Surface(color = Card, shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
+            Surface(color = CalendarCard, shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(14.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         IconButton(onClick = { monthCursor = (monthCursor.clone() as Calendar).apply { add(Calendar.MONTH, -1) } }) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, "Poprzedni miesiąc", tint = White)
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, "Poprzedni miesiąc", tint = CalendarWhite)
                         }
-                        Text(monthLabel, color = White, fontSize = 18.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                        Text(monthLabel, color = CalendarWhite, fontSize = 18.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, modifier = Modifier.weight(1f))
                         IconButton(onClick = { monthCursor = (monthCursor.clone() as Calendar).apply { add(Calendar.MONTH, 1) } }) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, "Następny miesiąc", tint = White, modifier = Modifier.size(22.dp))
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, "Następny miesiąc", tint = CalendarWhite, modifier = Modifier.size(22.dp))
                         }
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         listOf("Pn", "Wt", "Śr", "Cz", "Pt", "So", "Nd").forEach {
-                            Text(it, color = Mist, fontSize = 12.sp, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                            Text(it, color = CalendarMist, fontSize = 12.sp, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                         }
                     }
                     Spacer(Modifier.height(8.dp))
@@ -105,13 +111,13 @@ fun CalendarScreen(
                                         val chosen = sameCalendarDay(millis, selectedDay)
                                         val hasEvents = events.any { sameCalendarDay(it.dateTime, millis) }
                                         Surface(
-                                            color = if (chosen) Lilac.copy(alpha = 0.28f) else Color.Transparent,
+                                            color = if (chosen) CalendarLilac.copy(alpha = 0.28f) else Color.Transparent,
                                             shape = RoundedCornerShape(14.dp),
                                             modifier = Modifier.size(38.dp).clip(RoundedCornerShape(14.dp)).clickable { selectedDay = millis }
                                         ) {
                                             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                                                Text(day.toString(), color = if (chosen) Lilac else White, fontSize = 14.sp)
-                                                if (hasEvents) Box(Modifier.padding(top = 2.dp).size(4.dp).background(Gold, RoundedCornerShape(50)))
+                                                Text(day.toString(), color = if (chosen) CalendarLilac else CalendarWhite, fontSize = 14.sp)
+                                                if (hasEvents) Box(Modifier.padding(top = 2.dp).size(4.dp).background(CalendarGold, RoundedCornerShape(50)))
                                             }
                                         }
                                     }
@@ -124,33 +130,33 @@ fun CalendarScreen(
             Spacer(Modifier.height(18.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(SimpleDateFormat("EEEE, d MMMM", Locale("pl", "PL")).format(Date(selectedDay)).replaceFirstChar { it.uppercase() }, color = White, fontSize = 18.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
-                    Text("Plan dnia", color = Mist, fontSize = 12.sp)
+                    Text(SimpleDateFormat("EEEE, d MMMM", Locale("pl", "PL")).format(Date(selectedDay)).replaceFirstChar { it.uppercase() }, color = CalendarWhite, fontSize = 18.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                    Text("Plan dnia", color = CalendarMist, fontSize = 12.sp)
                 }
-                TextButton(onClick = { showAdd = true }) { Text("Dodaj", color = Lilac) }
+                TextButton(onClick = { showAdd = true }) { Text("Dodaj", color = CalendarLilac) }
             }
             if (dayEvents.isEmpty()) {
-                Surface(color = Card, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
+                Surface(color = CalendarCard, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(Icons.Default.CalendarMonth, null, tint = Mist, modifier = Modifier.size(28.dp))
+                        Icon(Icons.Default.CalendarMonth, null, tint = CalendarMist, modifier = Modifier.size(28.dp))
                         Spacer(Modifier.height(6.dp))
-                        Text("Brak wydarzeń w tym dniu", color = White)
-                        Text("Dodaj termin lub przypnij go do notatki.", color = Mist, fontSize = 12.sp)
+                        Text("Brak wydarzeń w tym dniu", color = CalendarWhite)
+                        Text("Dodaj termin lub przypnij go do notatki.", color = CalendarMist, fontSize = 12.sp)
                     }
                 }
             } else {
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 20.dp)) {
                     items(dayEvents, key = { it.id }) { event ->
-                        Surface(color = Card, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+                        Surface(color = CalendarCard, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
                             Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Checkbox(checked = event.isDone, onCheckedChange = { checked -> scope.launch { dao.update(event.copy(isDone = checked)) } })
                                 Column(Modifier.weight(1f)) {
-                                    Text(event.title, color = if (event.isDone) Mist else White, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
-                                    Text(SimpleDateFormat("HH:mm", Locale("pl", "PL")).format(Date(event.dateTime)) + if (event.noteId == null) " · Samodzielne" else " · Powiązane z notatką", color = Mist, fontSize = 11.sp)
-                                    if (event.description.isNotBlank()) Text(event.description, color = Mist, fontSize = 12.sp)
-                                    event.noteId?.let { id -> notes.firstOrNull { it.id == id }?.let { Text("Notatka: ${it.title}", color = Lilac, fontSize = 11.sp) } }
+                                    Text(event.title, color = if (event.isDone) CalendarMist else CalendarWhite, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                                    Text(SimpleDateFormat("HH:mm", Locale("pl", "PL")).format(Date(event.dateTime)) + if (event.noteId == null) " · Samodzielne" else " · Powiązane z notatką", color = CalendarMist, fontSize = 11.sp)
+                                    if (event.description.isNotBlank()) Text(event.description, color = CalendarMist, fontSize = 12.sp)
+                                    event.noteId?.let { id -> notes.firstOrNull { it.id == id }?.let { Text("Notatka: ${it.title}", color = CalendarLilac, fontSize = 11.sp) } }
                                 }
-                                IconButton(onClick = { scope.launch { dao.delete(event) } }) { Text("×", color = Mist, fontSize = 20.sp) }
+                                IconButton(onClick = { scope.launch { dao.delete(event) } }) { Text("×", color = CalendarMist, fontSize = 20.sp) }
                             }
                         }
                     }
@@ -187,11 +193,11 @@ fun CalendarScreen(
                     val parts = time.split(":")
                     val hour = parts.getOrNull(0)?.toIntOrNull()
                     val minute = parts.getOrNull(1)?.toIntOrNull()
-                    if (title.isNotBlank() && hour in 0..23 && minute in 0..59) {
+                    if (title.isNotBlank() && hour != null && minute != null && hour in 0..23 && minute in 0..59) {
                         val date = Calendar.getInstance().apply {
                             timeInMillis = selectedDay
-                            set(Calendar.HOUR_OF_DAY, hour!!)
-                            set(Calendar.MINUTE, minute!!)
+                            set(Calendar.HOUR_OF_DAY, hour)
+                            set(Calendar.MINUTE, minute)
                             set(Calendar.SECOND, 0)
                             set(Calendar.MILLISECOND, 0)
                         }
