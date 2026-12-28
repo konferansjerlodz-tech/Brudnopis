@@ -731,7 +731,7 @@ private fun NoteCard(note: Note, isFavorite: Boolean, onClick: () -> Unit, onTog
             Column(Modifier.weight(1f)) {
                 Text(note.title.ifBlank { "Bez tytułu" }, color = White, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (note.content.isNotBlank()) {
-                    Text(note.content.substringBefore("\\n\\n--MOONNOTE-CHECKLIST--\\n").trim(), color = Mist, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(note.content.substringBefore("\n\n--MOONNOTE-CHECKLIST--\n").trim(), color = Mist, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 Text(formatRelative(note.updatedAt), color = Mist.copy(alpha = 0.8f), fontSize = 11.sp)
             }
@@ -1104,7 +1104,7 @@ fun EditorScreen(
             }
             Spacer(Modifier.height(12.dp))
             Surface(color = Card, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth().heightIn(min = 240.dp)) {
-                val checklistMarker = "\\n\\n--MOONNOTE-CHECKLIST--\\n"
+                val checklistMarker = "\n\n--MOONNOTE-CHECKLIST--\n"
                 val visibleContent = content.substringBefore(checklistMarker)
                 BasicTextField(
                     value = visibleContent,
