@@ -29,6 +29,26 @@ private val ChecklistMuted = Color(0xFF9AA6C4)
 private val ChecklistLilac = Color(0xFFB8A4FF)
 private val ChecklistCard = Color(0x55202D49)
 
+@Composable
+private fun ChecklistProgress(done: Int, total: Int) {
+    val progress = if (total == 0) 0f else done.toFloat() / total.toFloat()
+    Column(verticalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+            Text("Postęp", color = ChecklistMuted, fontSize = 11.sp, modifier = Modifier.weight(1f))
+            Text("$done/$total  •  \u0024{(progress * 100).toInt()}%", color = ChecklistLilac, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+        }
+        Box(
+            modifier = Modifier.fillMaxWidth().height(6.dp)
+                .background(ChecklistMuted.copy(alpha = 0.22f), RoundedCornerShape(50))
+        ) {
+            Box(
+                modifier = Modifier.fillMaxWidth(progress).height(6.dp)
+                    .background(ChecklistLilac, RoundedCornerShape(50))
+            )
+        }
+    }
+}
+
 private data class LocalChecklist(
     val id: String,
     val title: String,
@@ -75,6 +95,10 @@ fun StandaloneChecklistSection() {
                         }) { Text(if (list.expanded) "Zwiń" else "Rozwiń", color = ChecklistLilac, fontSize = 12.sp) }
                         TextButton(onClick = { persist(lists.filterNot { it.id == list.id }) }) { Text("Usuń", color = Color(0xFFFF9A9A), fontSize = 12.sp) }
                     }
+                    ChecklistProgress(
+                        done = list.items.count { it.second },
+                        total = list.items.size
+                    )
                     if (list.expanded) {
                         list.items.forEachIndexed { index, item ->
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -147,6 +171,10 @@ fun InlineChecklistEditor(content: String, onContentChange: (String) -> Unit) {
                 }) { Text(if (hasChecklist) "Dodana" else "+ Dodaj", color = ChecklistLilac) }
             }
             if (hasChecklist) {
+                ChecklistProgress(
+                    done = tasks.count { it.startsWith("[x] ") },
+                    total = tasks.size
+                )
                 tasks.forEachIndexed { index, task ->
                     val checked = task.startsWith("[x] ")
                     val label = task.removePrefix("[x] ").removePrefix("[ ] ")
