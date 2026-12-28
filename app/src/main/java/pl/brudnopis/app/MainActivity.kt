@@ -138,6 +138,8 @@ import pl.brudnopis.app.data.FolderDao
 import pl.brudnopis.app.data.Note
 import pl.brudnopis.app.data.NoteAttachment
 import pl.brudnopis.app.data.NoteDao
+import pl.brudnopis.app.StandaloneChecklistSection
+import pl.brudnopis.app.InlineChecklistEditor
 
 private val Context.settingsDataStore by preferencesDataStore(name = "brudnopis_settings")
 private val DARK_MODE_KEY = booleanPreferencesKey("dark_mode")
@@ -520,6 +522,7 @@ fun HomeScreen(
         ) {
             if (!showingFavorites) {
                 item { HeroBanner(onNew = onNew) }
+                item { StandaloneChecklistSection() }
                 item {
                     SectionRow("Twoje foldery", "Wszystkie", onAllFolders)
                     Spacer(Modifier.height(2.dp))
@@ -1111,6 +1114,8 @@ fun EditorScreen(
                     }
                 )
             }
+            Spacer(Modifier.height(16.dp))
+            InlineChecklistEditor(content = content, onContentChange = { content = it })
             Spacer(Modifier.height(18.dp))
             Text("Załączniki (${attachments.size + pendingAttachments.size})", color = White, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(10.dp))
@@ -1118,13 +1123,22 @@ fun EditorScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
                     attachments.forEach { a -> AttachmentChip(a, context, onDeleteAttachment) }
                     pendingAttachments.forEachIndexed { index, uri ->
-                        Surface(color = CardElevated, shape = RoundedCornerShape(14.dp)) {
-                            Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Default.AttachFile, null, tint = Lilac)
-                                Spacer(Modifier.width(6.dp))
-                                Text(uri.lastPathSegment?.substringAfterLast('/') ?: "Nowy załącznik", color = White, fontSize = 11.sp, maxLines = 1)
-                                IconButton(onClick = { pendingAttachments = pendingAttachments.filterIndexed { i, _ -> i != index } }, modifier = Modifier.size(24.dp)) {
-                                    Icon(Icons.Default.Close, null, tint = Mist, modifier = Modifier.size(14.dp))
+                        val pendingImage = remember(uri) {
+                            if (context.contentResolver.getType(uri)?.startsWith("image/") == true) runCatching {
+                                context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it)?.asImageBitmap() }
+                            }.getOrNull() else null
+                        }
+                        Surface(color = CardElevated, shape = RoundedCornerShape(14.dp), modifier = Modifier.width(108.dp)) {
+                            Box {
+                                Column(Modifier.padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Box(Modifier.fillMaxWidth().height(82.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF2A3658)), contentAlignment = Alignment.Center) {
+                                        if (pendingImage != null) Image(bitmap = pendingImage, contentDescription = "Podgląd zdjęcia", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                                        else Icon(Icons.Default.AttachFile, null, tint = Lilac, modifier = Modifier.size(28.dp))
+                                    }
+                                    Text(if (pendingImage != null) "Zdjęcie" else "Załącznik", color = Mist, fontSize = 10.sp, maxLines = 1)
+                                }
+                                IconButton(onClick = { pendingAttachments = pendingAttachments.filterIndexed { i, _ -> i != index } }, modifier = Modifier.align(Alignment.TopEnd).size(26.dp)) {
+                                    Icon(Icons.Default.Close, null, tint = White, modifier = Modifier.size(14.dp))
                                 }
                             }
                         }
