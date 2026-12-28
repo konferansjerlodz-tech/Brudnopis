@@ -1238,7 +1238,7 @@ fun SettingsScreen(dark: Boolean, onDarkChange: (Boolean) -> Unit, onBack: () ->
             Spacer(Modifier.height(22.dp))
             SettingsRow(Icons.Default.Cloud, "Synchronizacja danych", "Dane przechowywane lokalnie na Twoim urządzeniu.")
             Spacer(Modifier.height(10.dp))
-            SettingsRow(Icons.Default.Info, "Informacje", "MoonNote v0.9.4")
+            SettingsRow(Icons.Default.Info, "Informacje", "MoonNote v0.9.7")
             Spacer(Modifier.height(24.dp))
         }
     }
