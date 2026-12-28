@@ -1160,6 +1160,11 @@ fun EditorScreen(
 private fun AttachmentChip(attachment: NoteAttachment, context: Context, onDelete: (NoteAttachment) -> Unit) {
     val isImage = attachment.mimeType.startsWith("image/")
     val isPdf = attachment.mimeType.contains("pdf")
+    val thumbnail = remember(attachment.fileName) {
+        if (isImage) runCatching {
+            BitmapFactory.decodeFile(File(File(context.filesDir, "attachments"), attachment.fileName).absolutePath)?.asImageBitmap()
+        }.getOrNull() else null
+    }
     Surface(color = CardElevated, shape = RoundedCornerShape(14.dp), modifier = Modifier.width(108.dp)) {
         Box {
             Column(
@@ -1176,20 +1181,18 @@ private fun AttachmentChip(attachment: NoteAttachment, context: Context, onDelet
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Box(
-                    Modifier.fillMaxWidth().height(60.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF2A3658)),
+                    Modifier.fillMaxWidth().height(82.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF2A3658)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        when {
-                            isImage -> Icons.Default.Image
-                            isPdf -> Icons.Default.PictureAsPdf
-                            else -> Icons.Default.AttachFile
-                        },
-                        null, tint = if (isPdf) Color(0xFFFF6B6B) else Lilac
-                    )
+                    if (thumbnail != null) {
+                        Image(bitmap = thumbnail, contentDescription = "Podgląd zdjęcia", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                    } else {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Icon(if (isPdf) Icons.Default.PictureAsPdf else Icons.Default.AttachFile, null, tint = if (isPdf) Color(0xFFFF6B6B) else Lilac, modifier = Modifier.size(28.dp))
+                            Text(if (isPdf) "PDF" else "PLIK", color = Mist, fontSize = 10.sp)
+                        }
+                    }
                 }
-                Spacer(Modifier.height(6.dp))
-                Text(attachment.displayName, maxLines = 1, overflow = TextOverflow.Ellipsis, color = White, fontSize = 11.sp)
             }
             IconButton(onClick = { onDelete(attachment) }, modifier = Modifier.align(Alignment.TopEnd).size(26.dp)) {
                 Icon(Icons.Default.Close, null, tint = Mist, modifier = Modifier.size(14.dp))
