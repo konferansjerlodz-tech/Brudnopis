@@ -698,6 +698,7 @@ private fun FolderChip(
 }
 
 @Composable
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 private fun NoteCard(note: Note, isFavorite: Boolean, onClick: () -> Unit, onToggleFavorite: () -> Unit, selected: Boolean = false, selectionMode: Boolean = false, onLongPress: () -> Unit = {}) {
     Surface(
         color = Card,
