@@ -76,6 +76,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
@@ -85,6 +86,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -101,6 +103,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -131,6 +134,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import pl.brudnopis.app.data.AttachmentDao
 import pl.brudnopis.app.data.BrudnopisDatabase
 import pl.brudnopis.app.data.Folder
@@ -165,12 +169,66 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val db = BrudnopisDatabase.get(applicationContext)
         setContent {
-            val vm: NotesViewModel = viewModel(
-                factory = NotesViewModel.Factory(
-                    db.noteDao(), db.folderDao(), db.attachmentDao(), applicationContext
+            var splashVisible by remember { mutableStateOf(true) }
+            LaunchedEffect(Unit) {
+                delay(1800)
+                splashVisible = false
+            }
+            if (splashVisible) {
+                MoonNoteSplashScreen()
+            } else {
+                val vm: NotesViewModel = viewModel(
+                    factory = NotesViewModel.Factory(
+                        db.noteDao(), db.folderDao(), db.attachmentDao(), applicationContext
+                    )
                 )
+                BrudnopisApp(vm)
+            }
+        }
+    }
+}
+
+
+@Composable
+private fun MoonNoteSplashScreen() {
+    Box(Modifier.fillMaxSize()) {
+        Image(
+            painter = painterResource(id = R.drawable.start),
+            contentDescription = "Ekran startowy MoonNote",
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize()
+        )
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .background(
+                    Brush.verticalGradient(
+                        listOf(Color.Transparent, Color(0xDD050812), Color(0xF2050812))
+                    )
+                )
+                .navigationBarsPadding()
+                .padding(horizontal = 24.dp, vertical = 20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            LinearProgressIndicator(
+                modifier = Modifier.fillMaxWidth().height(3.dp),
+                color = Lilac,
+                trackColor = Color(0x557F83A8)
             )
-            BrudnopisApp(vm)
+            Spacer(Modifier.height(14.dp))
+            Text(
+                "Trwa ładowanie notatek",
+                color = White,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+            Spacer(Modifier.height(5.dp))
+            Text(
+                "Wersja ${BuildConfig.VERSION_NAME}",
+                color = Mist,
+                fontSize = 12.sp
+            )
         }
     }
 }
