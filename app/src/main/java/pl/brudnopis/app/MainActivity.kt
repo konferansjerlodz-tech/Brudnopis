@@ -2,7 +2,6 @@ package pl.brudnopis.app
 
 import android.content.Context
 import android.content.Intent
-import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Bundle
@@ -297,14 +296,12 @@ fun BrudnopisApp(vm: NotesViewModel) {
     ) {
         val nightLandscape = remember(context) {
             runCatching {
-                val source = BitmapFactory.decodeResource(context.resources, R.drawable.moonlit_lake)
-                if (source != null) {
-                    Bitmap.createBitmap(source, 802, 422, 306, 336).asImageBitmap().also { source.recycle() }
-                } else null
+                BitmapFactory.decodeResource(context.resources, R.drawable.brudnopis_nocne_jezioro)
+                    ?.asImageBitmap()
             }.getOrNull()
         }
         Box(Modifier.fillMaxSize()) {
-            if (dark && nightLandscape != null) {
+            if (nightLandscape != null) {
                 Image(
                     bitmap = nightLandscape,
                     contentDescription = "Nocny krajobraz z księżycem, lasem, jeziorem i pomostem",
