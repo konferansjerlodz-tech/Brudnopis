@@ -39,6 +39,9 @@ interface NoteDao {
     @Update
     suspend fun update(note: Note)
 
+    @Query("SELECT * FROM notes WHERE id = :id LIMIT 1")
+    suspend fun findById(id: Long): Note?
+
     @Delete
     suspend fun delete(note: Note)
 }
