@@ -15,6 +15,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -145,8 +146,8 @@ private val BgTop = Color(0xFF0E1730)
 private val BgMid = Color(0xFF152040)
 private val BgBottom = Color(0xFF0A1020)
 // Półprzezroczyste powierzchnie pozwalają zachować widoczność nocnego krajobrazu.
-private val Card = Color(0xD91C2744)
-private val CardElevated = Color(0xE6243152)
+private val Card = Color(0x331C2744)
+private val CardElevated = Color(0x44243152)
 private val Lilac = Color(0xFFB8A4FF)
 private val Gold = Color(0xFFFFC15A)
 private val Mist = Color(0xFF9AA6C4)
@@ -210,6 +211,7 @@ class NotesViewModel(
         }
     }
     fun delete(note: Note) { viewModelScope.launch { dao.delete(note) } }
+    fun deleteMany(ids: Set<Long>) { viewModelScope.launch { ids.forEach { id -> dao.findById(id)?.let { dao.delete(it) } } } }
     fun attachments(noteId: Long): Flow<List<NoteAttachment>> = attachmentDao.observeForNote(noteId)
     fun addAttachment(noteId: Long, uri: Uri) {
         viewModelScope.launch { persistAttachment(noteId, uri) }
@@ -267,6 +269,8 @@ fun BrudnopisApp(vm: NotesViewModel) {
     var showSearch by remember { mutableStateOf(false) }
     var showFolders by remember { mutableStateOf(false) }
     var selectedTab by remember { mutableStateOf("notatki") }
+    var selectionMode by remember { mutableStateOf(false) }
+    var selectedNoteIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
     val favoriteIds by remember(context) {
         context.settingsDataStore.data.map { it[FAVORITE_IDS_KEY] ?: emptySet() }
     }.collectAsState(initial = emptySet())
@@ -400,7 +404,12 @@ fun BrudnopisApp(vm: NotesViewModel) {
                         if (tab == "ustawienia") showSettings = true
                     },
                     favoriteIds = favoriteIds,
-                    onToggleFavorite = ::toggleFavorite
+                    onToggleFavorite = ::toggleFavorite,
+                    selectionMode = selectionMode,
+                    selectedNoteIds = selectedNoteIds,
+                    onToggleSelectionMode = { selectionMode = !selectionMode; selectedNoteIds = emptySet() },
+                    onToggleNoteSelection = { id -> selectedNoteIds = if (id in selectedNoteIds) selectedNoteIds - id else selectedNoteIds + id },
+                    onDeleteSelected = { vm.deleteMany(selectedNoteIds); selectedNoteIds = emptySet(); selectionMode = false }
                 )
             }
         }
@@ -418,7 +427,12 @@ fun HomeScreen(
     selectedTab: String,
     onTabChange: (String) -> Unit,
     favoriteIds: Set<String>,
-    onToggleFavorite: (Long) -> Unit
+    onToggleFavorite: (Long) -> Unit,
+    selectionMode: Boolean,
+    selectedNoteIds: Set<Long>,
+    onToggleSelectionMode: () -> Unit,
+    onToggleNoteSelection: (Long) -> Unit,
+    onDeleteSelected: () -> Unit
 ) {
     val notes by vm.notes.collectAsState()
     val folders by vm.folders.collectAsState()
@@ -438,6 +452,11 @@ fun HomeScreen(
                     Text("MoonNote", color = White, fontWeight = FontWeight.Bold, fontSize = 23.sp)
                     Text("Twoje myśli, Twoje miejsce.", color = Mist, fontSize = 12.sp)
                 }
+                if (selectionMode) {
+                    TextButton(onClick = onToggleSelectionMode) { Text("Anuluj", color = White) }
+                } else {
+                    TextButton(onClick = onToggleSelectionMode) { Text("Zaznacz", color = White) }
+                }
                 IconButton(onClick = onSearch) {
                     Icon(Icons.Default.Search, contentDescription = "Szukaj", tint = White)
                 }
@@ -447,8 +466,15 @@ fun HomeScreen(
             }
         },
         bottomBar = {
-            NavigationBar(
-                containerColor = Color(0x8810182D),
+            if (selectionMode) {
+                Surface(color = Color(0x2210182D)) {
+                    Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Zaznaczono: ${selectedNoteIds.size}", color = White, modifier = Modifier.weight(1f))
+                        TextButton(onClick = onDeleteSelected, enabled = selectedNoteIds.isNotEmpty()) { Text("Usuń zaznaczone", color = Color(0xFFFF8A8A)) }
+                    }
+                }
+            } else NavigationBar(
+                containerColor = Color(0x2210182D),
                 tonalElevation = 0.dp,
                 modifier = Modifier.navigationBarsPadding()
             ) {
@@ -554,8 +580,11 @@ fun HomeScreen(
                     NoteCard(
                         note = note,
                         isFavorite = favoriteIds.contains(note.id.toString()),
-                        onClick = { onOpen(note) },
-                        onToggleFavorite = { onToggleFavorite(note.id) }
+                        onClick = { if (selectionMode) onToggleNoteSelection(note.id) else onOpen(note) },
+                        onToggleFavorite = { onToggleFavorite(note.id) },
+                        selected = note.id in selectedNoteIds,
+                        selectionMode = selectionMode,
+                        onLongPress = { if (!selectionMode) { onToggleSelectionMode(); onToggleNoteSelection(note.id) } }
                     )
                 }
             }
@@ -669,13 +698,16 @@ private fun FolderChip(
 }
 
 @Composable
-private fun NoteCard(note: Note, isFavorite: Boolean, onClick: () -> Unit, onToggleFavorite: () -> Unit) {
+private fun NoteCard(note: Note, isFavorite: Boolean, onClick: () -> Unit, onToggleFavorite: () -> Unit, selected: Boolean = false, selectionMode: Boolean = false, onLongPress: () -> Unit = {}) {
     Surface(
         color = Card,
         shape = RoundedCornerShape(18.dp),
-        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).clickable(onClick = onClick)
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).combinedClickable(onClick = onClick, onLongClick = onLongPress)
     ) {
         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (selectionMode) {
+                Icon(if (selected) Icons.Default.CheckCircle else Icons.Default.CheckCircle, null, tint = if (selected) Lilac else Mist.copy(alpha = 0.45f), modifier = Modifier.padding(end = 10.dp))
+            }
             Surface(
                 color = if (isFavorite) Gold.copy(alpha = 0.18f) else Color(0x333F8BFF),
                 shape = RoundedCornerShape(12.dp),
@@ -698,7 +730,7 @@ private fun NoteCard(note: Note, isFavorite: Boolean, onClick: () -> Unit, onTog
                 }
                 Text(formatRelative(note.updatedAt), color = Mist.copy(alpha = 0.8f), fontSize = 11.sp)
             }
-            IconButton(onClick = onToggleFavorite, modifier = Modifier.size(36.dp)) {
+            if (!selectionMode) IconButton(onClick = onToggleFavorite, modifier = Modifier.size(36.dp)) {
                 Icon(
                     if (isFavorite) Icons.Default.Star else Icons.Default.StarBorder,
                     contentDescription = "Ulubione",
