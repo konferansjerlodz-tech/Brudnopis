@@ -120,7 +120,7 @@ fun StandaloneChecklistSection() {
                         var newItem by remember(list.id) { mutableStateOf("") }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             OutlinedTextField(
-                                value = newItem, onValueChange = { newItem = it },
+                                value = newItem, onValueChange = { newItem = capitalizeFirstLetter(it) },
                                 placeholder = { Text("Dodaj punkt", color = ChecklistMuted) },
                                 modifier = Modifier.weight(1f), singleLine = true
                             )
@@ -141,7 +141,7 @@ fun StandaloneChecklistSection() {
         AlertDialog(
             onDismissRequest = { showCreate = false },
             title = { Text("Nowa checklista") },
-            text = { OutlinedTextField(value = title, onValueChange = { title = it }, singleLine = true, placeholder = { Text("Np. Zakupy") }) },
+            text = { OutlinedTextField(value = title, onValueChange = { title = capitalizeFirstLetter(it) }, singleLine = true, placeholder = { Text("Np. Zakupy") }) },
             confirmButton = {
                 TextButton(onClick = {
                     if (title.isNotBlank()) persist(lists + LocalChecklist(System.currentTimeMillis().toString(), title.trim(), emptyList(), true))
@@ -196,7 +196,7 @@ fun InlineChecklistEditor(content: String, onContentChange: (String) -> Unit) {
                     }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(value = newTask, onValueChange = { newTask = it }, placeholder = { Text("Nowy punkt", color = ChecklistMuted) }, modifier = Modifier.weight(1f), singleLine = true)
+                    OutlinedTextField(value = newTask, onValueChange = { newTask = capitalizeFirstLetter(it) }, placeholder = { Text("Nowy punkt", color = ChecklistMuted) }, modifier = Modifier.weight(1f), singleLine = true)
                     TextButton(onClick = {
                         if (newTask.isNotBlank()) {
                             val next = tasks + ("[ ] " + newTask.trim())
