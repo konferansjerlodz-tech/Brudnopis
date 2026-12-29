@@ -160,6 +160,8 @@ private val DARK_MODE_KEY = booleanPreferencesKey("dark_mode")
 private val FAVORITE_IDS_KEY = stringSetPreferencesKey("favorite_note_ids")
 private val CALENDAR_ENABLED_KEY = booleanPreferencesKey("calendar_enabled")
 
+private data class ScreenTransitionTarget(val key: String, val direction: Int)
+
 private val BgTop = Color(0xFF0E1730)
 private val BgMid = Color(0xFF152040)
 private val BgBottom = Color(0xFF0A1020)
@@ -439,21 +441,24 @@ fun BrudnopisApp(vm: NotesViewModel) {
             }
 
             AnimatedContent(
-                targetState = screenTransitionKey,
+                targetState = ScreenTransitionTarget(screenTransitionKey, slideDirection),
+                contentKey = { it.key },
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.TopStart,
                 transitionSpec = {
-                    val direction = slideDirection
+                    // Kierunek jest przypisany do celu przejścia, a nie odczytywany
+                    // z niezależnego stanu, który mógł się zmienić przed animacją.
+                    val direction = targetState.direction
                     (slideInHorizontally(animationSpec = tween(150)) { fullWidth ->
                         if (direction > 0) -fullWidth else fullWidth
                     } togetherWith
                         slideOutHorizontally(animationSpec = tween(150)) { fullWidth ->
                             if (direction > 0) fullWidth else -fullWidth
-                        }).using(SizeTransform(clip = false) { _, _ -> tween(durationMillis = 0) })
+                        })
                 },
                 label = "MoonNote unified screen slide"
-            ) { screen ->
-            when (screen) {
+            ) { screenTarget ->
+            when (screenTarget.key) {
                 "settings" -> SettingsScreen(
                     dark = dark,
                     showCalendar = showCalendar,
@@ -514,7 +519,7 @@ fun BrudnopisApp(vm: NotesViewModel) {
                         vm = vm,
                         onBack = { slideDirection = -1; showFolders = false },
                         onOpenFolder = { id ->
-                            slideDirection = 1
+                            slideDirection = if (id == null) -1 else 1
                             vm.selectFolder(id)
                             showFolders = false
                             selectedTab = "notatki"
@@ -528,6 +533,10 @@ fun BrudnopisApp(vm: NotesViewModel) {
                     onSettings = { slideDirection = 1; showSettings = true },
                     onSearch = { slideDirection = 1; showSearch = true },
                     onAllFolders = { slideDirection = 1; showFolders = true },
+                    onFolderChange = { id ->
+                        slideDirection = if (id == null) -1 else 1
+                        vm.selectFolder(id)
+                    },
                     selectedTab = selectedTab,
                     showCalendar = showCalendar,
                     onTabChange = { tab ->
@@ -557,6 +566,7 @@ fun HomeScreen(
     onSettings: () -> Unit,
     onSearch: () -> Unit,
     onAllFolders: () -> Unit,
+    onFolderChange: (Long?) -> Unit,
     selectedTab: String,
     showCalendar: Boolean,
     onTabChange: (String) -> Unit,
@@ -569,11 +579,12 @@ fun HomeScreen(
     onDeleteSelected: () -> Unit
 ) {
     val notes by vm.notes.collectAsState()
+    val allNotes by vm.allNotes.collectAsState()
     val folders by vm.folders.collectAsState()
     val selectedFolder by vm.selectedFolderId.collectAsState()
     val showingFavorites = selectedTab == "ulubione"
     val visibleNotes = if (showingFavorites) notes.filter { favoriteIds.contains(it.id.toString()) } else notes
-    val counts = remember(notes) { notes.groupingBy { it.folderId }.eachCount() }
+    val counts = remember(allNotes) { allNotes.groupingBy { it.folderId }.eachCount() }
 
     Scaffold(
         containerColor = Color.Transparent,
@@ -683,7 +694,7 @@ fun HomeScreen(
                                         accent = FolderColors[(row * 2 + col) % FolderColors.size],
                                         selected = selectedFolder == folder.id,
                                         onClick = {
-                                            vm.selectFolder(if (selectedFolder == folder.id) null else folder.id)
+                                            onFolderChange(if (selectedFolder == folder.id) null else folder.id)
                                         },
                                         modifier = Modifier.weight(1f)
                                     )
@@ -697,7 +708,7 @@ fun HomeScreen(
                     SectionRow(
                         if (selectedFolder == null) "Ostatnie notatki" else "Notatki w folderze",
                         if (selectedFolder != null) "Wszystkie" else null
-                    ) { vm.selectFolder(null) }
+                    ) { onFolderChange(null) }
                 }
             } else {
                 item {
@@ -912,7 +923,7 @@ private fun HintCard(text: String, icon: ImageVector, onClick: () -> Unit) {
 @Composable
 fun FoldersScreen(vm: NotesViewModel, onBack: () -> Unit, onOpenFolder: (Long?) -> Unit) {
     val folders by vm.folders.collectAsState()
-    val notes by vm.notes.collectAsState()
+    val notes by vm.allNotes.collectAsState()
     val counts = remember(notes) { notes.groupingBy { it.folderId }.eachCount() }
     var showAdd by remember { mutableStateOf(false) }
     var folderName by remember { mutableStateOf("") }
@@ -1398,7 +1409,7 @@ fun SettingsScreen(dark: Boolean, showCalendar: Boolean, onCalendarChange: (Bool
             Spacer(Modifier.height(18.dp))
             SettingsRow(Icons.Default.Cloud, "Synchronizacja danych", "Dane przechowywane lokalnie na Twoim urządzeniu.")
             Spacer(Modifier.height(10.dp))
-            SettingsRow(Icons.Default.Info, "Informacje", "MoonNote v0.9.10")
+            SettingsRow(Icons.Default.Info, "Informacje", "MoonNote v${BuildConfig.VERSION_NAME}")
             Spacer(Modifier.height(24.dp))
         }
     }
