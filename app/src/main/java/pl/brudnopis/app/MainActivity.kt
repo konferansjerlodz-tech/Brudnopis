@@ -431,9 +431,9 @@ fun BrudnopisApp(vm: NotesViewModel) {
                         (slideOutHorizontally(animationSpec = tween(130)) { -it / 10 } + fadeOut(tween(100)))
                 },
                 label = "MoonNote screen transition"
-            ) { _ ->
-            when {
-                showSettings -> SettingsScreen(
+            ) { screen ->
+            when (screen) {
+                "settings" -> SettingsScreen(
                     dark = dark,
                     showCalendar = showCalendar,
                     onCalendarChange = { enabled ->
@@ -445,7 +445,7 @@ fun BrudnopisApp(vm: NotesViewModel) {
                     },
                     onBack = { showSettings = false }
                 )
-                selectedTab == "kalendarz" && showCalendar -> CalendarScreen(
+                "calendar" -> CalendarScreen(
                     dao = vm.calendarDao(),
                     events = vm.calendarEvents.collectAsState().value,
                     notes = vm.allNotes.collectAsState().value,
@@ -453,7 +453,7 @@ fun BrudnopisApp(vm: NotesViewModel) {
                         if (tab == "ustawienia") showSettings = true else selectedTab = tab
                     }
                 )
-                selected != null || creating -> {
+                "editor" -> {
                     val note = selected
                     val attachments by vm.attachments(note?.id ?: 0L).collectAsState(initial = emptyList())
                     EditorScreen(
@@ -477,7 +477,7 @@ fun BrudnopisApp(vm: NotesViewModel) {
                     )
                     BackHandler { selected = null; creating = false }
                 }
-                showSearch -> {
+                "search" -> {
                     SearchScreen(
                         vm = vm,
                         favoriteIds = favoriteIds,
@@ -487,7 +487,7 @@ fun BrudnopisApp(vm: NotesViewModel) {
                     )
                     BackHandler { showSearch = false; vm.search("") }
                 }
-                showFolders -> {
+                "folders" -> {
                     FoldersScreen(
                         vm = vm,
                         onBack = { showFolders = false },
