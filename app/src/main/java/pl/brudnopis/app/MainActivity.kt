@@ -510,6 +510,12 @@ fun BrudnopisApp(vm: NotesViewModel) {
                         favoriteIds = favoriteIds,
                         onBack = { slideDirection = -1; showSearch = false; vm.search("") },
                         onOpen = { slideDirection = 1; selected = it; showSearch = false },
+                        onOpenFolder = { id ->
+                            slideDirection = 1
+                            vm.selectFolder(id)
+                            showSearch = false
+                            vm.search("")
+                        },
                         onToggleFavorite = ::toggleFavorite
                     )
                 }
@@ -1012,7 +1018,8 @@ private fun FolderRow(name: String, subtitle: String, accent: Color, onClick: ()
 @Composable
 fun SearchScreen(
     vm: NotesViewModel, favoriteIds: Set<String>,
-    onBack: () -> Unit, onOpen: (Note) -> Unit, onToggleFavorite: (Long) -> Unit
+    onBack: () -> Unit, onOpen: (Note) -> Unit, onOpenFolder: (Long) -> Unit,
+    onToggleFavorite: (Long) -> Unit
 ) {
     val query by vm.searchText.collectAsState()
     val notes by vm.notes.collectAsState()
@@ -1074,7 +1081,7 @@ fun SearchScreen(
             if (filter == "foldery") {
                 items(folders.filter { query.isBlank() || it.name.contains(query, true) }) { folder ->
                     FolderRow(folder.name, "Folder", FolderColors[(folder.id % FolderColors.size).toInt()], onClick = {
-                        vm.selectFolder(folder.id); onBack()
+                        onOpenFolder(folder.id)
                     })
                 }
             } else {
