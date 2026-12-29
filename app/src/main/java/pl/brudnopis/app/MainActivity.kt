@@ -71,6 +71,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.tween
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
@@ -440,8 +441,9 @@ fun BrudnopisApp(vm: NotesViewModel) {
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.TopStart,
                 transitionSpec = {
-                    slideInHorizontally(animationSpec = tween(240)) { fullWidth -> fullWidth / 5 } togetherWith
-                        slideOutHorizontally(animationSpec = tween(240)) { fullWidth -> -fullWidth / 5 }
+                    (slideInHorizontally(animationSpec = tween(260)) { fullWidth -> fullWidth } togetherWith
+                        slideOutHorizontally(animationSpec = tween(260)) { fullWidth -> -fullWidth })
+                        .using(SizeTransform(clip = false) { _, _ -> tween(durationMillis = 0) })
                 },
                 label = "MoonNote unified screen slide"
             ) { screen ->
