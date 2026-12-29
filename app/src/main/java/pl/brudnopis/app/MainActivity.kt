@@ -422,13 +422,15 @@ fun BrudnopisApp(vm: NotesViewModel) {
                 selected != null || creating -> "editor"
                 showSearch -> "search"
                 showFolders -> "folders"
-                else -> "home-$selectedTab"
+                else -> "home-$selectedTab-folder-${currentFolder ?: "all"}"
             }
             AnimatedContent(
                 targetState = screenTransitionKey,
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.TopStart,
                 transitionSpec = {
-                    (slideInHorizontally(animationSpec = tween(160)) { it / 8 } + fadeIn(tween(160))) togetherWith
-                        (slideOutHorizontally(animationSpec = tween(130)) { -it / 10 } + fadeOut(tween(100)))
+                    (slideInHorizontally(animationSpec = tween(230)) { it / 4 } + fadeIn(tween(200))) togetherWith
+                        (slideOutHorizontally(animationSpec = tween(190)) { -it / 6 } + fadeOut(tween(160)))
                 },
                 label = "MoonNote screen transition"
             ) { screen ->
@@ -790,13 +792,17 @@ private fun SectionRow(title: String, action: String?, onAction: (() -> Unit)? =
 private fun FolderChip(
     name: String, count: Int, accent: Color, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier
 ) {
+    val tileShape = RoundedCornerShape(19.dp)
     Surface(
-        color = if (selected) Color(0x443B4260) else Color(0x2210182D),
-        shape = RoundedCornerShape(19.dp),
+        color = Color.Transparent,
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp,
+        shape = tileShape,
         modifier = modifier
-            .clip(RoundedCornerShape(19.dp))
+            .clip(tileShape)
+            .background(if (selected) Color(0x332B3856) else Color(0x2210182D))
             .clickable(onClick = onClick)
-            .then(if (selected) Modifier.border(1.dp, accent.copy(alpha = 0.8f), RoundedCornerShape(19.dp)) else Modifier)
+            .then(if (selected) Modifier.border(1.dp, accent.copy(alpha = 0.8f), tileShape) else Modifier)
     ) {
         Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -818,10 +824,16 @@ private fun FolderChip(
 @Composable
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 private fun NoteCard(note: Note, isFavorite: Boolean, onClick: () -> Unit, onToggleFavorite: () -> Unit, selected: Boolean = false, selectionMode: Boolean = false, onLongPress: () -> Unit = {}) {
+    val tileShape = RoundedCornerShape(18.dp)
     Surface(
-        color = Color(0x2210182D),
-        shape = RoundedCornerShape(18.dp),
-        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).combinedClickable(onClick = onClick, onLongClick = onLongPress)
+        color = Color.Transparent,
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp,
+        shape = tileShape,
+        modifier = Modifier.fillMaxWidth()
+            .clip(tileShape)
+            .background(Color(0x2210182D))
+            .combinedClickable(onClick = onClick, onLongClick = onLongPress)
     ) {
         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
             if (selectionMode) {
