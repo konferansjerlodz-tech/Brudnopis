@@ -546,8 +546,7 @@ fun BrudnopisApp(vm: NotesViewModel) {
                     showCalendar = showCalendar,
                     onTabChange = { tab ->
                         slideDirection = 1
-                        selectedTab = tab
-                        if (tab == "ustawienia") showSettings = true
+                        if (tab == "ustawienia") showSettings = true else selectedTab = tab
                     },
                     favoriteIds = favoriteIds,
                     onToggleFavorite = ::toggleFavorite,
