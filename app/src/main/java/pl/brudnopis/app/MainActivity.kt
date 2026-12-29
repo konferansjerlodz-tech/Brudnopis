@@ -424,15 +424,28 @@ fun BrudnopisApp(vm: NotesViewModel) {
                 showFolders -> "folders"
                 else -> "home-$selectedTab-folder-${currentFolder ?: "all"}"
             }
+            // Jeden centralny BackHandler: ekrany wewnątrz AnimatedContent są chwilowo
+            // kompozytowane równolegle, więc lokalne handlery mogły konkurować podczas slajdu.
+            BackHandler(
+                enabled = showSettings || selected != null || creating || showSearch || showFolders
+            ) {
+                when {
+                    showSettings -> showSettings = false
+                    selected != null || creating -> { selected = null; creating = false }
+                    showSearch -> { showSearch = false; vm.search("") }
+                    showFolders -> showFolders = false
+                }
+            }
+
             AnimatedContent(
                 targetState = screenTransitionKey,
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.TopStart,
                 transitionSpec = {
-                    (slideInHorizontally(animationSpec = tween(230)) { it / 4 } + fadeIn(tween(200))) togetherWith
-                        (slideOutHorizontally(animationSpec = tween(190)) { -it / 6 } + fadeOut(tween(160)))
+                    slideInHorizontally(animationSpec = tween(240)) { fullWidth -> fullWidth / 5 } togetherWith
+                        slideOutHorizontally(animationSpec = tween(240)) { fullWidth -> -fullWidth / 5 }
                 },
-                label = "MoonNote screen transition"
+                label = "MoonNote unified screen slide"
             ) { screen ->
             when (screen) {
                 "settings" -> SettingsScreen(
@@ -477,7 +490,6 @@ fun BrudnopisApp(vm: NotesViewModel) {
                             selected = null; creating = false
                         }
                     )
-                    BackHandler { selected = null; creating = false }
                 }
                 "search" -> {
                     SearchScreen(
@@ -487,7 +499,6 @@ fun BrudnopisApp(vm: NotesViewModel) {
                         onOpen = { selected = it; showSearch = false },
                         onToggleFavorite = ::toggleFavorite
                     )
-                    BackHandler { showSearch = false; vm.search("") }
                 }
                 "folders" -> {
                     FoldersScreen(
@@ -499,7 +510,6 @@ fun BrudnopisApp(vm: NotesViewModel) {
                             selectedTab = "notatki"
                         }
                     )
-                    BackHandler { showFolders = false }
                 }
                 else -> HomeScreen(
                     vm = vm,
