@@ -34,7 +34,7 @@ private fun ChecklistProgress(done: Int, total: Int) {
     val progress = if (total == 0) 0f else done.toFloat() / total.toFloat()
     Column(verticalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-            Text("Postęp", color = ChecklistMuted, fontSize = 11.sp, modifier = Modifier.weight(1f))
+            Spacer(Modifier.weight(1f))
             Text("${(progress * 100).toInt()}%", color = ChecklistLilac, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
         }
         Box(
@@ -222,7 +222,7 @@ private fun readChecklists(prefs: android.content.SharedPreferences): List<Local
                 val item = itemsArray.getJSONObject(j)
                 item.optString("text") to item.optBoolean("done")
             }
-            LocalChecklist(obj.getString("id"), obj.getString("title"), items, false)
+            LocalChecklist(obj.getString("id"), obj.getString("title"), items, obj.optBoolean("expanded", false))
         }
     }.getOrDefault(emptyList())
 }
@@ -232,7 +232,7 @@ private fun writeChecklists(lists: List<LocalChecklist>): String {
     lists.forEach { list ->
         val items = JSONArray()
         list.items.forEach { (text, done) -> items.put(JSONObject().put("text", text).put("done", done)) }
-        array.put(JSONObject().put("id", list.id).put("title", list.title).put("items", items))
+        array.put(JSONObject().put("id", list.id).put("title", list.title).put("items", items).put("expanded", list.expanded))
     }
     return array.toString()
 }
