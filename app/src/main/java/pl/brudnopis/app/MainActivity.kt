@@ -345,6 +345,7 @@ fun BrudnopisApp(vm: NotesViewModel) {
     var showSettings by remember { mutableStateOf(false) }
     var showSearch by remember { mutableStateOf(false) }
     var showFolders by remember { mutableStateOf(false) }
+    var slideDirection by remember { mutableStateOf(1) }
     var selectedTab by remember { mutableStateOf("notatki") }
     var selectionMode by remember { mutableStateOf(false) }
     var selectedNoteIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
@@ -428,6 +429,7 @@ fun BrudnopisApp(vm: NotesViewModel) {
             BackHandler(
                 enabled = showSettings || selected != null || creating || showSearch || showFolders
             ) {
+                slideDirection = -1
                 when {
                     showSettings -> showSettings = false
                     selected != null || creating -> { selected = null; creating = false }
@@ -441,9 +443,13 @@ fun BrudnopisApp(vm: NotesViewModel) {
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.TopStart,
                 transitionSpec = {
-                    (slideInHorizontally(animationSpec = tween(260)) { fullWidth -> fullWidth } togetherWith
-                        slideOutHorizontally(animationSpec = tween(260)) { fullWidth -> -fullWidth })
-                        .using(SizeTransform(clip = false) { _, _ -> tween(durationMillis = 0) })
+                    val direction = slideDirection
+                    (slideInHorizontally(animationSpec = tween(150)) { fullWidth ->
+                        if (direction > 0) -fullWidth else fullWidth
+                    } togetherWith
+                        slideOutHorizontally(animationSpec = tween(150)) { fullWidth ->
+                            if (direction > 0) fullWidth else -fullWidth
+                        }).using(SizeTransform(clip = false) { _, _ -> tween(durationMillis = 0) })
                 },
                 label = "MoonNote unified screen slide"
             ) { screen ->
@@ -458,13 +464,14 @@ fun BrudnopisApp(vm: NotesViewModel) {
                     onDarkChange = { enabled ->
                         scope.launch { context.settingsDataStore.edit { it[DARK_MODE_KEY] = enabled } }
                     },
-                    onBack = { showSettings = false }
+                    onBack = { slideDirection = -1; showSettings = false }
                 )
                 "calendar" -> CalendarScreen(
                     dao = vm.calendarDao(),
                     events = vm.calendarEvents.collectAsState().value,
                     notes = vm.allNotes.collectAsState().value,
                     onTabChange = { tab ->
+                        slideDirection = 1
                         if (tab == "ustawienia") showSettings = true else selectedTab = tab
                     }
                 )
@@ -480,13 +487,15 @@ fun BrudnopisApp(vm: NotesViewModel) {
                         onAddAttachment = { uri -> note?.let { vm.addAttachment(it.id, uri) } },
                         onDeleteAttachment = vm::deleteAttachment,
                         initialFolderId = note?.folderId ?: currentFolder?.takeIf { it > 0 },
-                        onBack = { selected = null; creating = false },
+                        onBack = { slideDirection = -1; selected = null; creating = false },
                         onSave = { title, content, tags, folderId, pendingAttachments ->
                             vm.save(note?.id, title, content, tags, folderId, pendingAttachments)
+                            slideDirection = -1
                             selected = null; creating = false
                         },
                         onDelete = {
                             if (note != null) vm.delete(note)
+                            slideDirection = -1
                             selected = null; creating = false
                         }
                     )
@@ -495,16 +504,17 @@ fun BrudnopisApp(vm: NotesViewModel) {
                     SearchScreen(
                         vm = vm,
                         favoriteIds = favoriteIds,
-                        onBack = { showSearch = false; vm.search("") },
-                        onOpen = { selected = it; showSearch = false },
+                        onBack = { slideDirection = -1; showSearch = false; vm.search("") },
+                        onOpen = { slideDirection = 1; selected = it; showSearch = false },
                         onToggleFavorite = ::toggleFavorite
                     )
                 }
                 "folders" -> {
                     FoldersScreen(
                         vm = vm,
-                        onBack = { showFolders = false },
+                        onBack = { slideDirection = -1; showFolders = false },
                         onOpenFolder = { id ->
+                            slideDirection = 1
                             vm.selectFolder(id)
                             showFolders = false
                             selectedTab = "notatki"
@@ -513,14 +523,15 @@ fun BrudnopisApp(vm: NotesViewModel) {
                 }
                 else -> HomeScreen(
                     vm = vm,
-                    onNew = { selected = null; creating = true },
-                    onOpen = { selected = it },
-                    onSettings = { showSettings = true },
-                    onSearch = { showSearch = true },
-                    onAllFolders = { showFolders = true },
+                    onNew = { slideDirection = 1; selected = null; creating = true },
+                    onOpen = { slideDirection = 1; selected = it },
+                    onSettings = { slideDirection = 1; showSettings = true },
+                    onSearch = { slideDirection = 1; showSearch = true },
+                    onAllFolders = { slideDirection = 1; showFolders = true },
                     selectedTab = selectedTab,
                     showCalendar = showCalendar,
                     onTabChange = { tab ->
+                        slideDirection = 1
                         selectedTab = tab
                         if (tab == "ustawienia") showSettings = true
                     },
