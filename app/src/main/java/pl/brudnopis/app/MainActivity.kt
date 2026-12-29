@@ -67,6 +67,13 @@ import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.filled.Tag
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.LightMode
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.tween
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -409,6 +416,22 @@ fun BrudnopisApp(vm: NotesViewModel) {
                     )
                 )
             }
+            val screenTransitionKey = when {
+                showSettings -> "settings"
+                selectedTab == "kalendarz" && showCalendar -> "calendar"
+                selected != null || creating -> "editor"
+                showSearch -> "search"
+                showFolders -> "folders"
+                else -> "home-$selectedTab"
+            }
+            AnimatedContent(
+                targetState = screenTransitionKey,
+                transitionSpec = {
+                    (slideInHorizontally(animationSpec = tween(160)) { it / 8 } + fadeIn(tween(160))) togetherWith
+                        (slideOutHorizontally(animationSpec = tween(130)) { -it / 10 } + fadeOut(tween(100)))
+                },
+                label = "MoonNote screen transition"
+            ) { _ ->
             when {
                 showSettings -> SettingsScreen(
                     dark = dark,
@@ -497,6 +520,7 @@ fun BrudnopisApp(vm: NotesViewModel) {
                     onToggleNoteSelection = { id -> selectedNoteIds = if (id in selectedNoteIds) selectedNoteIds - id else selectedNoteIds + id },
                     onDeleteSelected = { vm.deleteMany(selectedNoteIds); selectedNoteIds = emptySet(); selectionMode = false }
                 )
+            }
             }
         }
     }
@@ -767,7 +791,7 @@ private fun FolderChip(
     name: String, count: Int, accent: Color, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier
 ) {
     Surface(
-        color = if (selected) Color(0xE62B3856) else Color(0xD91B2944),
+        color = if (selected) Color(0x443B4260) else Color(0x2210182D),
         shape = RoundedCornerShape(19.dp),
         modifier = modifier
             .clip(RoundedCornerShape(19.dp))
@@ -795,7 +819,7 @@ private fun FolderChip(
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 private fun NoteCard(note: Note, isFavorite: Boolean, onClick: () -> Unit, onToggleFavorite: () -> Unit, selected: Boolean = false, selectionMode: Boolean = false, onLongPress: () -> Unit = {}) {
     Surface(
-        color = Card,
+        color = Color(0x2210182D),
         shape = RoundedCornerShape(18.dp),
         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).combinedClickable(onClick = onClick, onLongClick = onLongPress)
     ) {
@@ -1134,7 +1158,7 @@ fun EditorScreen(
                     Icon(Icons.Default.Edit, null, tint = Lilac, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(10.dp))
                     BasicTextField(
-                        value = title, onValueChange = { title = it }, singleLine = true,
+                        value = title, onValueChange = { title = capitalizeFirstLetter(it) }, singleLine = true,
                         textStyle = TextStyle(color = White, fontSize = 17.sp, fontWeight = FontWeight.Medium),
                         cursorBrush = SolidColor(Lilac), modifier = Modifier.weight(1f),
                         decorationBox = { inner ->
@@ -1199,8 +1223,9 @@ fun EditorScreen(
                 BasicTextField(
                     value = visibleContent,
                     onValueChange = { typed ->
+                        val normalized = capitalizeFirstLetter(typed)
                         val checklistPart = if (content.contains(checklistMarker)) checklistMarker + content.substringAfter(checklistMarker) else ""
-                        content = typed + checklistPart
+                        content = normalized + checklistPart
                     },
                     textStyle = TextStyle(color = White, fontSize = 16.sp, lineHeight = 24.sp),
                     cursorBrush = SolidColor(Lilac), modifier = Modifier.padding(16.dp).fillMaxWidth(),
@@ -1415,4 +1440,11 @@ private fun polishCount(n: Int): String {
         else -> "notatek"
     }
     return "$n $word"
+}
+
+
+private fun capitalizeFirstLetter(value: String): String {
+    val index = value.indexOfFirst { it.isLetter() }
+    if (index < 0) return value
+    return value.substring(0, index) + value[index].uppercase(Locale("pl", "PL")) + value.substring(index + 1)
 }
