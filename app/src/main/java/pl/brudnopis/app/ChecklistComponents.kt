@@ -236,3 +236,10 @@ private fun writeChecklists(lists: List<LocalChecklist>): String {
     }
     return array.toString()
 }
+
+
+private fun capitalizeFirstLetter(value: String): String {
+    val index = value.indexOfFirst { it.isLetter() }
+    if (index < 0) return value
+    return value.substring(0, index) + value[index].uppercase(java.util.Locale("pl", "PL")) + value.substring(index + 1)
+}
