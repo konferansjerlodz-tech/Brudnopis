@@ -35,7 +35,7 @@ private fun ChecklistProgress(done: Int, total: Int) {
     Column(verticalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             Text("Postęp", color = ChecklistMuted, fontSize = 11.sp, modifier = Modifier.weight(1f))
-            Text("$done/$total  •  \u0024{(progress * 100).toInt()}%", color = ChecklistLilac, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+            Text("${(progress * 100).toInt()}%", color = ChecklistLilac, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
         }
         Box(
             modifier = Modifier.fillMaxWidth().height(6.dp)
