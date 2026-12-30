@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntSize
 import android.net.Uri
 import android.os.Bundle
@@ -1481,6 +1482,7 @@ private fun DrawNoteDialog(onDismiss: () -> Unit, onSave: (Bitmap) -> Unit) {
                     modifier = Modifier.fillMaxWidth().height(340.dp)
                         .clip(RoundedCornerShape(14.dp))
                         .background(Color(0xFF10182B))
+                        .onSizeChanged { canvasSize = it }
                         .pointerInput(selectedColor, brushWidth) {
                             detectDragGestures(
                                 onDragStart = { point ->
@@ -1494,7 +1496,6 @@ private fun DrawNoteDialog(onDismiss: () -> Unit, onSave: (Bitmap) -> Unit) {
                             )
                         }
                 ) {
-                    canvasSize = IntSize(size.width.toInt(), size.height.toInt())
                     strokes.forEach { stroke ->
                         if (stroke.points.size == 1) {
                             drawCircle(stroke.color, radius = stroke.width / 2f, center = stroke.points.first())
