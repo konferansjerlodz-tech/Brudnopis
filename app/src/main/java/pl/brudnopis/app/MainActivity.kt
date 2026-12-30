@@ -114,6 +114,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.input.TextRange
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -141,6 +143,8 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.delay
 import pl.brudnopis.app.data.AttachmentDao
 import pl.brudnopis.app.data.CalendarEventDao
@@ -279,13 +283,12 @@ class NotesViewModel(
         viewModelScope.launch { if (name.isNotBlank()) folderDao.insert(Folder(name = name.trim())) }
     }
     fun deleteFolder(folder: Folder) { viewModelScope.launch { folderDao.delete(folder) } }
-    fun save(id: Long?, title: String, content: String, tags: String, folderId: Long?, pendingAttachments: List<Uri> = emptyList()) {
-        viewModelScope.launch {
-            val cleanTitle = title.trim().ifBlank { "Bez tytułu" }
-            val noteId = if (id == null) dao.insert(Note(title = cleanTitle, content = content, tags = tags, folderId = folderId))
-                else { dao.update(Note(id = id, title = cleanTitle, content = content, tags = tags, folderId = folderId)); id }
-            pendingAttachments.forEach { persistAttachment(noteId, it) }
-        }
+    suspend fun save(id: Long?, title: String, content: String, tags: String, folderId: Long?, pendingAttachments: List<Uri> = emptyList()): Long {
+        val cleanTitle = title.trim().ifBlank { "Bez tytułu" }
+        val noteId = if (id == null) dao.insert(Note(title = cleanTitle, content = content, tags = tags, folderId = folderId))
+            else { dao.update(Note(id = id, title = cleanTitle, content = content, tags = tags, folderId = folderId)); id }
+        pendingAttachments.forEach { persistAttachment(noteId, it) }
+        return noteId
     }
     fun delete(note: Note) { viewModelScope.launch { dao.delete(note) } }
     fun deleteMany(ids: Set<Long>) { viewModelScope.launch { ids.forEach { id -> dao.findById(id)?.let { dao.delete(it) } } } }
@@ -492,11 +495,10 @@ fun BrudnopisApp(vm: NotesViewModel) {
                         onDeleteAttachment = vm::deleteAttachment,
                         initialFolderId = note?.folderId ?: currentFolder?.takeIf { it > 0 },
                         onBack = { slideDirection = -1; selected = null; creating = false },
-                        onSave = { title, content, tags, folderId, pendingAttachments ->
-                            vm.save(note?.id, title, content, tags, folderId, pendingAttachments)
-                            slideDirection = -1
-                            selected = null; creating = false
+                        onSave = { noteId, title, content, tags, folderId, pendingAttachments ->
+                            vm.save(noteId, title, content, tags, folderId, pendingAttachments)
                         },
+                        onAutoSaved = { savedNote -> selected = savedNote },
                         onDelete = {
                             if (note != null) vm.delete(note)
                             slideDirection = -1
@@ -1102,24 +1104,33 @@ fun EditorScreen(
     note: Note?, folders: List<Folder>, initialFolderId: Long?, attachments: List<NoteAttachment>,
     isFavorite: Boolean, onToggleFavorite: () -> Unit,
     onAddAttachment: (Uri) -> Unit, onDeleteAttachment: (NoteAttachment) -> Unit,
-    onBack: () -> Unit, onSave: (String, String, String, Long?, List<Uri>) -> Unit, onDelete: () -> Unit
+    onBack: () -> Unit,
+    onSave: suspend (Long?, String, String, String, Long?, List<Uri>) -> Long,
+    onAutoSaved: (Note) -> Unit,
+    onDelete: () -> Unit
 ) {
     val context = LocalContext.current
+    val checklistMarker = "\n\n--MOONNOTE-CHECKLIST--\n"
+    var savedNoteId by remember(note?.id) { mutableStateOf(note?.id) }
     var pendingAttachments by remember(note?.id) { mutableStateOf<List<Uri>>(emptyList()) }
+    val editorScope = rememberCoroutineScope()
+    val saveMutex = remember(note?.id) { Mutex() }
     var cameraFile by remember { mutableStateOf<File?>(null) }
     val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { success ->
         val file = cameraFile
         if (success && file != null) {
             val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
-            if (note == null) pendingAttachments = pendingAttachments + uri else onAddAttachment(uri)
+            if (savedNoteId == null) pendingAttachments = pendingAttachments + uri else onAddAttachment(uri)
         } else file?.delete()
         cameraFile = null
     }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
-        uris.forEach { uri -> if (note == null) pendingAttachments = pendingAttachments + uri else onAddAttachment(uri) }
+        uris.forEach { uri -> if (savedNoteId == null) pendingAttachments = pendingAttachments + uri else onAddAttachment(uri) }
     }
     var title by remember(note?.id) { mutableStateOf(note?.title ?: "") }
     var content by remember(note?.id) { mutableStateOf(note?.content ?: "") }
+    var editorValue by remember(note?.id) { mutableStateOf(TextFieldValue((note?.content ?: "").substringBefore(checklistMarker))) }
+    var saveStatus by remember(note?.id) { mutableStateOf("Zmiany zapisują się automatycznie") }
     val speechLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
         if (result.resultCode == android.app.Activity.RESULT_OK && !spoken.isNullOrBlank()) {
@@ -1128,6 +1139,50 @@ fun EditorScreen(
     }
     var tags by remember(note?.id) { mutableStateOf(note?.tags ?: "") }
     var folderId by remember(note?.id) { mutableStateOf(note?.folderId ?: initialFolderId) }
+    fun snapshot(attachmentsToSave: List<Uri> = pendingAttachments): String =
+        listOf(title, content, tags, folderId?.toString().orEmpty(), attachmentsToSave.joinToString("|") { it.toString() }).joinToString("\u001F")
+    var lastSavedSnapshot by remember(note?.id) {
+        mutableStateOf(listOf(note?.title ?: "", note?.content ?: "", note?.tags ?: "", (note?.folderId ?: initialFolderId)?.toString().orEmpty(), "").joinToString("\u001F"))
+    }
+    suspend fun persistDraft(force: Boolean = false): Boolean = saveMutex.withLock {
+        val currentSnapshot = snapshot()
+        if (!force && currentSnapshot == lastSavedSnapshot) return@withLock true
+        if (!force && title.isBlank() && content.isBlank() && tags.isBlank() && pendingAttachments.isEmpty()) return@withLock true
+        saveStatus = "Zapisywanie…"
+        runCatching {
+            val id = onSave(savedNoteId, title, content, tags, folderId, pendingAttachments)
+            savedNoteId = id
+            pendingAttachments = emptyList()
+            lastSavedSnapshot = snapshot(emptyList())
+            onAutoSaved(Note(id = id, title = title.trim().ifBlank { "Bez tytułu" }, content = content, tags = tags, folderId = folderId))
+            saveStatus = "Zapisano"
+        }.onFailure { saveStatus = "Nie udało się zapisać" }.isSuccess
+    }
+    LaunchedEffect(title, content, tags, folderId, pendingAttachments) {
+        if (snapshot() != lastSavedSnapshot && (title.isNotBlank() || content.isNotBlank() || tags.isNotBlank() || pendingAttachments.isNotEmpty())) {
+            delay(850)
+            persistDraft()
+        }
+    }
+    fun wrapSelection(prefix: String, suffix: String = prefix) {
+        val text = editorValue.text
+        val start = editorValue.selection.min.coerceIn(0, text.length)
+        val end = editorValue.selection.max.coerceIn(start, text.length)
+        val selectedText = text.substring(start, end)
+        val insertion = prefix + selectedText + suffix
+        val updated = text.substring(0, start) + insertion + text.substring(end)
+        val cursor = if (selectedText.isEmpty()) start + prefix.length else start + insertion.length
+        editorValue = TextFieldValue(updated, selection = TextRange(cursor))
+        content = updated + if (content.contains(checklistMarker)) checklistMarker + content.substringAfter(checklistMarker) else ""
+    }
+    fun prefixCurrentLine(prefix: String) {
+        val text = editorValue.text
+        val cursor = editorValue.selection.start.coerceIn(0, text.length)
+        val lineStart = text.lastIndexOf('\n', (cursor - 1).coerceAtLeast(0)) + 1
+        val updated = text.substring(0, lineStart) + prefix + text.substring(lineStart)
+        editorValue = TextFieldValue(updated, selection = TextRange(cursor + prefix.length))
+        content = updated + if (content.contains(checklistMarker)) checklistMarker + content.substringAfter(checklistMarker) else ""
+    }
     var folderMenu by remember { mutableStateOf(false) }
     var showTags by remember { mutableStateOf(false) }
     var showDeleteConfirmation by remember { mutableStateOf(false) }
@@ -1140,7 +1195,7 @@ fun EditorScreen(
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, "Wstecz", tint = White)
                 }
                 Text(
-                    if (note == null) "Nowa notatka" else "Edycja",
+                    if (savedNoteId == null) "Nowa notatka" else "Edycja",
                     color = White, fontWeight = FontWeight.SemiBold, fontSize = 18.sp, modifier = Modifier.weight(1f)
                 )
                 if (note != null) {
@@ -1154,10 +1209,14 @@ fun EditorScreen(
                 Surface(
                     color = Lilac, shape = CircleShape,
                     modifier = Modifier.padding(end = 10.dp).size(40.dp).clip(CircleShape)
-                        .clickable { onSave(title, content, tags, folderId, pendingAttachments) }
+                        .clickable {
+                            editorScope.launch {
+                                if (persistDraft(force = true)) onBack()
+                            }
+                        }
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Default.Check, "Zapisz", tint = Color(0xFF16122A))
+                        Icon(Icons.Default.Check, "Zapisz i zamknij", tint = Color(0xFF16122A))
                     }
                 }
             }
@@ -1180,7 +1239,7 @@ fun EditorScreen(
                         Icon(Icons.Default.Image, "Wybierz zdjęcie lub plik", tint = White)
                     }
                     IconButton(onClick = { picker.launch(arrayOf("*/*")) }) {
-                        Icon(Icons.Default.AttachFile, null, tint = if (note != null) White else Mist.copy(alpha = 0.4f))
+                        Icon(Icons.Default.AttachFile, "Dodaj plik", tint = White)
                     }
                     IconButton(onClick = {
                         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
@@ -1267,23 +1326,37 @@ fun EditorScreen(
             }
             Spacer(Modifier.height(12.dp))
             Surface(color = Card, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth().heightIn(min = 240.dp)) {
-                val checklistMarker = "\n\n--MOONNOTE-CHECKLIST--\n"
-                val visibleContent = content.substringBefore(checklistMarker)
                 BasicTextField(
-                    value = visibleContent,
-                    onValueChange = { typed ->
-                        val normalized = capitalizeFirstLetter(typed)
+                    value = editorValue,
+                    onValueChange = { value ->
+                        editorValue = value
                         val checklistPart = if (content.contains(checklistMarker)) checklistMarker + content.substringAfter(checklistMarker) else ""
-                        content = normalized + checklistPart
+                        content = value.text + checklistPart
                     },
                     textStyle = TextStyle(color = White, fontSize = 16.sp, lineHeight = 24.sp),
                     cursorBrush = SolidColor(Lilac), modifier = Modifier.padding(16.dp).fillMaxWidth(),
                     decorationBox = { inner ->
-                        if (visibleContent.isEmpty()) Text("Twoja notatka…", color = Mist)
+                        if (editorValue.text.isEmpty()) Text("Twoja notatka…", color = Mist)
                         inner()
                     }
                 )
             }
+            Spacer(Modifier.height(8.dp))
+            Surface(color = CardElevated, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TextButton(onClick = { wrapSelection("**") }) { Text("B", color = White, fontWeight = FontWeight.Black) }
+                    TextButton(onClick = { wrapSelection("_") }) { Text("I", color = White, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic) }
+                    TextButton(onClick = { wrapSelection("<u>", "</u>") }) { Text("U", color = White, textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline) }
+                    TextButton(onClick = { prefixCurrentLine("# ") }) { Text("H1", color = Lilac, fontWeight = FontWeight.Bold) }
+                    TextButton(onClick = { prefixCurrentLine("## ") }) { Text("H2", color = Lilac, fontWeight = FontWeight.Bold) }
+                    TextButton(onClick = { prefixCurrentLine("• ") }) { Text("• Lista", color = White) }
+                    TextButton(onClick = { prefixCurrentLine("1. ") }) { Text("1. Lista", color = White) }
+                }
+            }
+            Text(saveStatus, color = Mist, fontSize = 11.sp, modifier = Modifier.padding(start = 4.dp, top = 6.dp))
             Spacer(Modifier.height(16.dp))
             InlineChecklistEditor(content = content, onContentChange = { content = it })
             Spacer(Modifier.height(18.dp))
