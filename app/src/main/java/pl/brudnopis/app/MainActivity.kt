@@ -3,6 +3,20 @@ package pl.brudnopis.app
 import android.content.Context
 import android.content.Intent
 import android.graphics.BitmapFactory
+import android.graphics.Bitmap
+import android.graphics.Canvas as AndroidCanvas
+import android.graphics.Paint as AndroidPaint
+import android.graphics.Path as AndroidPath
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.IntSize
 import android.net.Uri
 import android.os.Bundle
 import android.speech.RecognizerIntent
@@ -1186,6 +1200,7 @@ fun EditorScreen(
     var folderMenu by remember { mutableStateOf(false) }
     var showTags by remember { mutableStateOf(false) }
     var showDeleteConfirmation by remember { mutableStateOf(false) }
+    var showDrawing by remember { mutableStateOf(false) }
 
     Scaffold(
         containerColor = Color.Transparent,
@@ -1254,6 +1269,9 @@ fun EditorScreen(
                     }
                     IconButton(onClick = { showTags = !showTags }) {
                         Icon(Icons.Default.Tag, null, tint = White)
+                    }
+                    IconButton(onClick = { showDrawing = true }) {
+                        Icon(Icons.Default.Edit, "Rysuj szkic", tint = Lilac)
                     }
                 }
             }
@@ -1402,6 +1420,21 @@ fun EditorScreen(
             Spacer(Modifier.height(28.dp))
         }
     }
+    if (showDrawing) {
+        DrawNoteDialog(
+            onDismiss = { showDrawing = false },
+            onSave = { bitmap ->
+                runCatching {
+                    val directory = File(context.filesDir, "attachments").apply { mkdirs() }
+                    val drawingFile = File(directory, "szkic_${UUID.randomUUID()}.png")
+                    drawingFile.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                    val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", drawingFile)
+                    if (savedNoteId == null) pendingAttachments = pendingAttachments + uri else onAddAttachment(uri)
+                    showDrawing = false
+                }
+            }
+        )
+    }
     if (showDeleteConfirmation) {
         AlertDialog(
             onDismissRequest = { showDeleteConfirmation = false },
@@ -1411,6 +1444,106 @@ fun EditorScreen(
             dismissButton = { TextButton(onClick = { showDeleteConfirmation = false }) { Text("Anuluj") } }
         )
     }
+}
+
+private data class NoteDrawStroke(val points: List<Offset>, val color: Color, val width: Float)
+
+@Composable
+private fun DrawNoteDialog(onDismiss: () -> Unit, onSave: (Bitmap) -> Unit) {
+    var strokes by remember { mutableStateOf<List<NoteDrawStroke>>(emptyList()) }
+    var selectedColor by remember { mutableStateOf(Color(0xFFF5F3FF)) }
+    var brushWidth by remember { mutableStateOf(7f) }
+    var canvasSize by remember { mutableStateOf(IntSize.Zero) }
+    val palette = listOf(Color(0xFFF5F3FF), Color(0xFFFFC15A), Color(0xFFB8A4FF), Color(0xFF69D4C7), Color(0xFFFF718D))
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Szkic w notatce") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    palette.forEach { color ->
+                        Surface(
+                            color = color,
+                            shape = CircleShape,
+                            modifier = Modifier.size(28.dp).border(
+                                if (selectedColor == color) 2.dp else 0.dp,
+                                if (selectedColor == color) Lilac else Color.Transparent,
+                                CircleShape
+                            ).clickable { selectedColor = color }
+                        ) {}
+                    }
+                    Spacer(Modifier.weight(1f))
+                    TextButton(onClick = { if (strokes.isNotEmpty()) strokes = strokes.dropLast(1) }) { Text("Cofnij") }
+                    TextButton(onClick = { strokes = emptyList() }) { Text("Wyczyść") }
+                }
+                Canvas(
+                    modifier = Modifier.fillMaxWidth().height(340.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(Color(0xFF10182B))
+                        .pointerInput(selectedColor, brushWidth) {
+                            detectDragGestures(
+                                onDragStart = { point ->
+                                    strokes = strokes + NoteDrawStroke(listOf(point), selectedColor, brushWidth)
+                                },
+                                onDrag = { change, _ ->
+                                    change.consume()
+                                    val last = strokes.lastOrNull() ?: return@detectDragGestures
+                                    strokes = strokes.dropLast(1) + last.copy(points = last.points + change.position)
+                                }
+                            )
+                        }
+                ) {
+                    canvasSize = IntSize(size.width.toInt(), size.height.toInt())
+                    strokes.forEach { stroke ->
+                        if (stroke.points.size == 1) {
+                            drawCircle(stroke.color, radius = stroke.width / 2f, center = stroke.points.first())
+                        } else {
+                            val path = Path().apply {
+                                moveTo(stroke.points.first().x, stroke.points.first().y)
+                                stroke.points.drop(1).forEach { lineTo(it.x, it.y) }
+                            }
+                            drawPath(
+                                path = path,
+                                color = stroke.color,
+                                style = Stroke(width = stroke.width, cap = StrokeCap.Round, join = StrokeJoin.Round)
+                            )
+                        }
+                    }
+                }
+                Text("Rysuj palcem. Szkic zostanie dodany do załączników notatki.", color = Mist, fontSize = 12.sp)
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = strokes.isNotEmpty() && canvasSize.width > 0 && canvasSize.height > 0,
+                onClick = {
+                    val bitmap = Bitmap.createBitmap(canvasSize.width, canvasSize.height, Bitmap.Config.ARGB_8888)
+                    val canvas = AndroidCanvas(bitmap)
+                    canvas.drawColor(android.graphics.Color.TRANSPARENT, android.graphics.PorterDuff.Mode.CLEAR)
+                    strokes.forEach { stroke ->
+                        val path = AndroidPath()
+                        stroke.points.forEachIndexed { index, point ->
+                            if (index == 0) path.moveTo(point.x, point.y) else path.lineTo(point.x, point.y)
+                        }
+                        val paint = AndroidPaint(AndroidPaint.ANTI_ALIAS_FLAG).apply {
+                            color = stroke.color.toArgb()
+                            style = AndroidPaint.Style.STROKE
+                            strokeWidth = stroke.width
+                            strokeCap = AndroidPaint.Cap.ROUND
+                            strokeJoin = AndroidPaint.Join.ROUND
+                        }
+                        if (stroke.points.size == 1) {
+                            paint.style = AndroidPaint.Style.FILL
+                            canvas.drawCircle(stroke.points.first().x, stroke.points.first().y, stroke.width / 2f, paint)
+                        } else canvas.drawPath(path, paint)
+                    }
+                    onSave(bitmap)
+                }
+            ) { Text("Dodaj szkic") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Anuluj") } }
+    )
 }
 
 @Composable
